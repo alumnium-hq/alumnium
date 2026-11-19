@@ -7,11 +7,14 @@ export interface MobileDevice {
   close(): Promise<void>;
 }
 
-export function createMobileDevice(platform: string): MobileDevice | undefined {
+export function createMobileDevice(
+  platform: string,
+  videoPath?: string,
+): MobileDevice | undefined {
   if (
     platform === "ios" &&
     (Env.ALUMNIUM_DRIVER === "maestro" || Env.ALUMNIUM_DRIVER === "xcode")
   ) {
-    return new IosSimulator();
+    return new IosSimulator(videoPath);
   }
 }
