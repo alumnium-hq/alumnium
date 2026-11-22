@@ -138,11 +138,11 @@ Actions: ['zoom region "Map": "zoom out"', 'zoom region "Map": "zoom out"']
     }
 
     if (toolNames.includes(PanInDirectionTool.name)) {
-      this.baseExamples += `\n\n${PlannerAgent.#PAN_IN_DIRECTION_EXAMPLE}`;
+      this.extraExamples += `\n\n${PlannerAgent.#PAN_IN_DIRECTION_EXAMPLE}`;
     }
 
     if (toolNames.includes(ZoomTool.name)) {
-      this.baseExamples += `\n\n${PlannerAgent.#ZOOM_EXAMPLE}`;
+      this.extraExamples += `\n\n${PlannerAgent.#ZOOM_EXAMPLE}`;
     }
 
     if (toolNames.includes(UploadTool.name)) {
