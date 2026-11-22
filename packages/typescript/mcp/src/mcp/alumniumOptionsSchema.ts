@@ -59,7 +59,6 @@ export const alumniumOptionsSchema = z.looseObject({
     .optional(),
   headless: z.boolean().optional(),
   hideKeyboardAfterTyping: z.boolean().optional(),
-  knowledge: z.string().optional(),
   /**
    * Parses `alumnium:options.navigationPolicy` into `NavigationPolicy.Options`, keeping only the
    * domain fields without `allowedFilePaths`.

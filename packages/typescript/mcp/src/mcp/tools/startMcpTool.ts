@@ -88,7 +88,6 @@ export const startMcpTool = McpTool.define("start", {
             - "geolocation" ([number, number]) — GPS coordinates [latitude, longitude], e.g. [37.7, -122.4]. Supported for Playwright, Selenium, Appium, Maestro, and Xcode, including existing simulators; browser geolocation permissions must be granted separately;
             - "headers" (object) — extra HTTP headers, supported for Selenium and Playwright. A string value is sent with every request, e.g. {"Authorization": "Bearer token"}; an object value is sent only to hosts matching the key, e.g. {".example.com": {"X-Feature": "on"}};
             - "headless" (boolean, default false) — run browsers/simulators headless, supported for Maestro, Playwright, Selenium, and Xcode;
-            - "knowledge" (string) — knowledge scope, such as a product name, that lessons taught with \`learn\` persist in, e.g. "shop"; defaults to ALUMNIUM_KNOWLEDGE_SCOPE, then the product the knowledge manifest maps the app to, then the app itself;
             - "navigationPolicy" (object) — domain allowlist/denylist for navigation, e.g. {"allowedDomains": ["(^|\\.)example\\.com$"], "deniedDomains": ["internal"]}. Both fields are string[] of case-insensitive regex patterns matched against the hostname and full URL. When "allowedDomains" is non-empty, only matching URLs are allowed; otherwise everything is allowed except "deniedDomains" matches. Link-local/metadata IPs and file:// are always blocked;
             - "newTabTimeout" (number, default 10000) — maximum ms to wait after a new tab is announced, Playwright only;
             - "permissions" (string[]) — browser permissions to grant, Playwright only, e.g. ["camera"];
@@ -167,7 +166,6 @@ export const startMcpTool = McpTool.define("start", {
       geolocation,
       headers,
       headless,
-      knowledge,
       navigationPolicy = {},
       permissions,
       planner,
@@ -344,7 +342,6 @@ export const startMcpTool = McpTool.define("start", {
           changeAnalysis,
           excludeAttributes,
           navigationPolicy,
-          knowledge,
         });
 
         let videoPath: string | undefined;
