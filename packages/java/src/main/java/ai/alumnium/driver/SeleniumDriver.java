@@ -347,7 +347,8 @@ public abstract non-sealed class SeleniumDriver extends BaseDriver {
 
   protected void scrollElementIntoCenter(WebElement element) {
     ((JavascriptExecutor) driver)
-        .executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
+        .executeScript(
+            "arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", element);
   }
 
   protected void waitForPageToLoad() {

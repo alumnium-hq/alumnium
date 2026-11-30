@@ -74,6 +74,7 @@ interface HTMLElement {
   value: string;
   scrollIntoView: (options: {
     block: "start" | "center" | "end" | "nearest";
+    behavior?: "auto" | "instant" | "smooth";
   }) => void;
 }
 
@@ -675,7 +676,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
 
   async #scrollElementIntoCenter(element: Locator): Promise<void> {
     await element.evaluate((el: HTMLElement) => {
-      el.scrollIntoView({ block: "center" });
+      el.scrollIntoView({ block: "center", behavior: "instant" });
     });
   }
 

@@ -449,7 +449,7 @@ public final class PlaywrightDriver extends BaseDriver {
   }
 
   private void scrollElementIntoCenter(Locator element) {
-    element.evaluate("el => el.scrollIntoView({block: 'center'})");
+    element.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})");
   }
 
   private void initCDPSession() {
