@@ -5,7 +5,7 @@ from os import getenv
 from time import monotonic
 from urllib.parse import urlparse
 
-from playwright.sync_api import CDPSession, ElementHandle, Error, Frame, Locator, Page, TimeoutError
+from playwright.sync_api import CDPSession, Error, Frame, Locator, Page, TimeoutError
 
 from .. import FULL_PAGE_SCREENSHOT
 from ..accessibility import ChromiumAccessibilityTree
@@ -36,19 +36,6 @@ from .slider import Slider, SliderActions, SliderPoint
 from .waiter import WAITER_SCRIPT, WAITER_SNAPSHOT_SCRIPT, wait_for_page_to_load
 
 logger = get_logger(__name__)
-
-SIZED_DESCENDANT_SCRIPT = """el => {
-  let largest = null;
-  let largestArea = 0;
-  for (const candidate of el.querySelectorAll("*")) {
-    const { width, height } = candidate.getBoundingClientRect();
-    if (width * height > largestArea) {
-      largest = candidate;
-      largestArea = width * height;
-    }
-  }
-  return largest;
-}"""
 
 
 @dataclass
@@ -133,18 +120,14 @@ class PlaywrightDriver(BaseDriver):
         else:
             with self._autoswitch_to_new_tab():
                 self._scroll_element_if_needed(element)
-                (self._sized_descendant(element) or element).click(force=True)
-
-    def _sized_descendant(self, element: Locator) -> ElementHandle | None:
-        """The largest descendant of an element that has no size of its own.
-
-        An element can have no size while its content is on screen, as a map pin does.
-        Playwright refuses to click it, so the click goes to its content.
-        """
-        box = element.bounding_box()
-        if not box or (box["width"] > 0 and box["height"] > 0):
-            return None
-        return element.evaluate_handle(SIZED_DESCENDANT_SCRIPT).as_element()
+                # An element can have no size of its own while its content is on screen
+                # around it, as a map pin does. Playwright refuses to click it, so the
+                # click goes to its position.
+                box = element.bounding_box()
+                if box and (box["width"] == 0 or box["height"] == 0):
+                    self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                else:
+                    element.click(force=True)
 
     def drag_slider(self, id: int, value: float):
         element = self.find_element(id)

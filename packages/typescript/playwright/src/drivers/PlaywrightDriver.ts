@@ -2,7 +2,6 @@ import { ensure } from "alwaysly";
 import type {
   BrowserContext,
   CDPSession,
-  ElementHandle,
   Frame,
   JSHandle,
   Locator,
@@ -76,8 +75,6 @@ interface HTMLElement {
   scrollIntoView: (options: {
     block: "start" | "center" | "end" | "nearest";
   }) => void;
-  querySelectorAll: (selector: string) => Iterable<HTMLElement>;
-  getBoundingClientRect: () => { width: number; height: number };
 }
 
 interface NewTabAction {
@@ -351,33 +348,20 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.autoswitchToNewTabAction(async () => {
         await this.#scrollElementIfNeeded(element);
-        const target = await this.#sizedDescendant(element);
-        await (target ?? element).click({ force: true });
+        // An element can have no size of its own while its content is on
+        // screen around it, as a map pin does. Playwright refuses to click it,
+        // so the click goes to its position.
+        const box = await element.boundingBox();
+        if (box && (box.width === 0 || box.height === 0)) {
+          await this.page.mouse.click(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+        } else {
+          await element.click({ force: true });
+        }
       });
     }
-  }
-
-  /**
-   * An element can have no size of its own while its content is on screen, as
-   * a map pin does. Playwright refuses to click it, so the click goes to its
-   * largest descendant: the content, not a smaller control inside it.
-   */
-  async #sizedDescendant(element: Locator): Promise<ElementHandle | null> {
-    const box = await element.boundingBox();
-    if (!box || (box.width > 0 && box.height > 0)) return null;
-    const handle = await element.evaluateHandle((el: HTMLElement) => {
-      let largest: HTMLElement | null = null;
-      let largestArea = 0;
-      for (const candidate of el.querySelectorAll("*")) {
-        const { width, height } = candidate.getBoundingClientRect();
-        if (width * height > largestArea) {
-          largest = candidate;
-          largestArea = width * height;
-        }
-      }
-      return largest;
-    });
-    return handle.asElement();
   }
 
   @span("driver.drag_slider", BaseDriver.spanAttrs)

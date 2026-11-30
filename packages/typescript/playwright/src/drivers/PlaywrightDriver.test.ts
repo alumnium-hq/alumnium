@@ -172,6 +172,7 @@ describe("PlaywrightDriver", () => {
       frames: () => [frame],
       waitForTimeout: vi.fn(),
       isClosed: () => false,
+      mouse: { click: vi.fn() },
     };
     const element = {
       evaluate: vi.fn(async () => "BUTTON"),
@@ -188,13 +189,12 @@ describe("PlaywrightDriver", () => {
     expect(context.waitForEvent).not.toHaveBeenCalled();
     expect(driver.page).toBe(page);
     expect(element.click).toHaveBeenCalledWith({ force: true });
+    expect(page.mouse.click).not.toHaveBeenCalled();
 
-    // A map pin has no size of its own: the click goes to its sized content.
-    const content = { click: vi.fn() };
+    // A map pin has no size of its own: the click goes to its position.
     const pin = {
       evaluate: vi.fn(async () => "GMP-ADVANCED-MARKER"),
       boundingBox: vi.fn(async () => ({ x: 400, y: 300, width: 0, height: 0 })),
-      evaluateHandle: vi.fn(async () => ({ asElement: () => content })),
       click: vi.fn(),
     };
     await new ClickTestPlaywrightDriver(
@@ -202,7 +202,7 @@ describe("PlaywrightDriver", () => {
       pin as unknown as Locator,
     ).click(1);
 
-    expect(content.click).toHaveBeenCalledWith({ force: true });
+    expect(page.mouse.click).toHaveBeenCalledWith(400, 300);
     expect(pin.click).not.toHaveBeenCalled();
   });
 

@@ -17,7 +17,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.CDPSession;
-import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Frame;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Mouse;
@@ -44,21 +43,6 @@ public final class PlaywrightDriver extends BaseDriver {
 
   private static final Logger LOG = LoggerFactory.getLogger(PlaywrightDriver.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
-  private static final String SIZED_DESCENDANT_SCRIPT =
-      """
-      el => {
-        let largest = null;
-        let largestArea = 0;
-        for (const candidate of el.querySelectorAll("*")) {
-          const { width, height } = candidate.getBoundingClientRect();
-          if (width * height > largestArea) {
-            largest = candidate;
-            largestArea = width * height;
-          }
-        }
-        return largest;
-      }
-      """;
 
   private static final String WAITER_SCRIPT = loadScript("/ai/alumnium/driver/scripts/waiter.js");
   private static final String CONTEXT_WAS_DESTROYED_ERROR = "Execution context was destroyed";
@@ -165,27 +149,17 @@ public final class PlaywrightDriver extends BaseDriver {
       autoswitchToNewTabAction(
           () -> {
             scrollElementIfNeeded(element);
-            ElementHandle target = sizedDescendant(element);
-            if (target != null) {
-              target.click(new ElementHandle.ClickOptions().setForce(true));
+            // An element can have no size of its own while its content is on screen
+            // around it, as a map pin does. Playwright refuses to click it, so the
+            // click goes to its position.
+            var box = element.boundingBox();
+            if (box != null && (box.width == 0 || box.height == 0)) {
+              page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
             } else {
               element.click(new Locator.ClickOptions().setForce(true));
             }
           });
     }
-  }
-
-  /**
-   * An element can have no size of its own while its content is on screen, as a map pin does.
-   * Playwright refuses to click it, so the click goes to its largest descendant: the content, not a
-   * smaller control inside it.
-   */
-  private ElementHandle sizedDescendant(Locator element) {
-    var box = element.boundingBox();
-    if (box == null || (box.width > 0 && box.height > 0)) {
-      return null;
-    }
-    return element.evaluateHandle(SIZED_DESCENDANT_SCRIPT).asElement();
   }
 
   @Override

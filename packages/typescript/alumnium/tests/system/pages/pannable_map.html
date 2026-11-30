@@ -16,6 +16,27 @@
         cursor: grab;
         touch-action: none;
         user-select: none;
+        position: relative;
+      }
+      /* Like a map marker: the pin has no size, and its label is drawn
+         around its position. */
+      #pin {
+        position: absolute;
+        left: 90px;
+        top: 60px;
+        width: 0;
+        height: 0;
+        cursor: pointer;
+      }
+      #pin span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform: translate(-50%, -50%);
+        padding: 4px 8px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 1px 3px #0006;
       }
     </style>
   </head>
@@ -24,13 +45,16 @@
          a few pixels, and leaves the plain wheel to the page, zooming only on
          a pinch (a wheel with Control held). -->
     <p id="status" aria-live="polite"></p>
+    <p id="selection" aria-live="polite">Selected pin: none.</p>
     <div
       id="map"
       role="region"
       aria-label="Map"
       aria-roledescription="map"
       tabindex="0"
-    ></div>
+    >
+      <div id="pin" role="button" tabindex="0"><span>$120</span></div>
+    </div>
     <script>
       const map = document.getElementById("map");
       const status = document.getElementById("status");
@@ -74,6 +98,14 @@
         },
         { passive: false },
       );
+
+      const pin = document.getElementById("pin");
+      // A press on the pin is not the start of a drag.
+      pin.addEventListener("pointerdown", (event) => event.stopPropagation());
+      pin.addEventListener("click", () => {
+        document.getElementById("selection").textContent =
+          "Selected pin: $120.";
+      });
 
       render();
     </script>

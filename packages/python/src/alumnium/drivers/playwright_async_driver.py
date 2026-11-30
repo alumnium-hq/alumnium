@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from urllib.parse import urlparse
 
-from playwright.async_api import CDPSession, ElementHandle, Error, Frame, Locator, Page, TimeoutError
+from playwright.async_api import CDPSession, Error, Frame, Locator, Page, TimeoutError
 
 from .. import FULL_PAGE_SCREENSHOT
 from ..accessibility import ChromiumAccessibilityTree
@@ -31,7 +31,7 @@ from .map_gestures import (
     remaining_zoom_wheel_deltas,
     zoom_wheel_delta,
 )
-from .playwright_driver import SIZED_DESCENDANT_SCRIPT, PlaywrightDriver
+from .playwright_driver import PlaywrightDriver
 from .scroll_area import EVALUATE_SCRIPT, SETTLE_DELAY, ScrollDirection, wheel_delta
 from .slider import AsyncSliderActions, Slider, SliderPoint
 from .waiter import WAITER_SCRIPT, WAITER_SNAPSHOT_SCRIPT, wait_for_page_to_load_async
@@ -129,18 +129,14 @@ class PlaywrightAsyncDriver(BaseDriver):
         else:
             async with self._autoswitch_to_new_tab():
                 await self._scroll_element_if_needed(element)
-                await (await self._sized_descendant(element) or element).click(force=True)
-
-    async def _sized_descendant(self, element: Locator) -> ElementHandle | None:
-        """The largest descendant of an element that has no size of its own.
-
-        An element can have no size while its content is on screen, as a map pin does.
-        Playwright refuses to click it, so the click goes to its content.
-        """
-        box = await element.bounding_box()
-        if not box or (box["width"] > 0 and box["height"] > 0):
-            return None
-        return (await element.evaluate_handle(SIZED_DESCENDANT_SCRIPT)).as_element()
+                # An element can have no size of its own while its content is on screen
+                # around it, as a map pin does. Playwright refuses to click it, so the
+                # click goes to its position.
+                box = await element.bounding_box()
+                if box and (box["width"] == 0 or box["height"] == 0):
+                    await self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                else:
+                    await element.click(force=True)
 
     def drag_slider(self, id: int, value: float):
         self._run_async(self._drag_slider(id, value))
