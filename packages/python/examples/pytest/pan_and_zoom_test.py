@@ -40,3 +40,12 @@ def test_zoom_map_in_and_out(al_factory, navigate):
     al.do("zoom out the map")
     al.do("zoom out the map")
     assert number(al, "zoom level of the map") == 9
+
+
+@unsupported_on_appium
+def test_click_map_pin_without_size(al_factory, navigate):
+    al = al_factory()
+    navigate("pannable_map.html")
+    al.check("selected pin is none")
+    al.do("click the $120 pin on the map")
+    assert "120" in str(al.get("selected pin"))

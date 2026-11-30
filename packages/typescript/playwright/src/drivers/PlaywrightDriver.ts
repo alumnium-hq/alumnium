@@ -348,7 +348,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.autoswitchToNewTabAction(async () => {
         await this.#scrollElementIfNeeded(element);
-        await element.click({ force: true });
+        try {
+          await element.click({ force: true });
+        } catch (error) {
+          // An element can have no size of its own while its content is on
+          // screen around it, as a map pin does. Playwright refuses to click
+          // it, so the click goes to its position.
+          const box = await element.boundingBox();
+          if (!box || (box.width > 0 && box.height > 0)) throw error;
+          await this.page.mouse.click(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+        }
       });
     }
   }

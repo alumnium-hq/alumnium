@@ -120,7 +120,16 @@ class PlaywrightDriver(BaseDriver):
         else:
             with self._autoswitch_to_new_tab():
                 self._scroll_element_if_needed(element)
-                element.click(force=True)
+                try:
+                    element.click(force=True)
+                except Error:
+                    # An element can have no size of its own while its content is on screen
+                    # around it, as a map pin does. Playwright refuses to click it, so the
+                    # click goes to its position.
+                    box = element.bounding_box()
+                    if not box or (box["width"] > 0 and box["height"] > 0):
+                        raise
+                    self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
     def drag_slider(self, id: int, value: float):
         element = self.find_element(id)

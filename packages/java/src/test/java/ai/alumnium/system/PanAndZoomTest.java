@@ -48,4 +48,12 @@ public class PanAndZoomTest extends BaseTest {
     al.act("zoom out the map");
     assertEquals(9, number("zoom level of the map"));
   }
+
+  @Test
+  void testClickMapPinWithoutSize() {
+    navigate("pannable_map.html");
+    al.check("selected pin is none");
+    al.act("click the $120 pin on the map");
+    assertEquals(120, number("selected pin"));
+  }
 }

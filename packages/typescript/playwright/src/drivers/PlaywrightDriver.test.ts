@@ -187,6 +187,52 @@ describe("PlaywrightDriver", () => {
     expect(driver.page).toBe(page);
   });
 
+  it("clicks an element without a size at its position", async () => {
+    const context = {
+      addInitScript: vi.fn(),
+      newCDPSession: vi.fn(async () => ({
+        send: vi.fn(async () => ({})),
+        on: vi.fn(),
+        detach: vi.fn(),
+      })),
+      on: vi.fn(),
+      waitForEvent: vi.fn(),
+    };
+    const frame = {};
+    const page = {
+      on: vi.fn(),
+      context: () => context,
+      mainFrame: () => frame,
+      frames: () => [frame],
+      waitForTimeout: vi.fn(),
+      isClosed: () => false,
+      mouse: { click: vi.fn() },
+    };
+    // A map pin: no size of its own, with a label drawn around its position.
+    const refused = new Error("Element is outside of the viewport");
+    const element = (box: { width: number; height: number }) => ({
+      evaluate: vi.fn(async () => "GMP-ADVANCED-MARKER"),
+      boundingBox: vi.fn(async () => ({ x: 400, y: 300, ...box })),
+      click: vi.fn(async () => {
+        throw refused;
+      }),
+    });
+    const click = (target: ReturnType<typeof element>) =>
+      new ClickTestPlaywrightDriver(
+        page as unknown as Page,
+        target as unknown as Locator,
+      ).click(1);
+
+    await click(element({ width: 0, height: 0 }));
+    expect(page.mouse.click).toHaveBeenCalledExactlyOnceWith(400, 300);
+
+    // A failed click on an element that has a size is not retried.
+    await expect(click(element({ width: 80, height: 20 }))).rejects.toBe(
+      refused,
+    );
+    expect(page.mouse.click).toHaveBeenCalledOnce();
+  });
+
   it("serializes AX nodes without fetching DOM metadata", async () => {
     const frame = {
       url: () => "https://example.com",
