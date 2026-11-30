@@ -149,14 +149,17 @@ public final class PlaywrightDriver extends BaseDriver {
       autoswitchToNewTabAction(
           () -> {
             scrollElementIfNeeded(element);
-            // An element can have no size of its own while its content is on screen
-            // around it, as a map pin does. Playwright refuses to click it, so the
-            // click goes to its position.
-            var box = element.boundingBox();
-            if (box != null && (box.width == 0 || box.height == 0)) {
-              page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
-            } else {
+            try {
               element.click(new Locator.ClickOptions().setForce(true));
+            } catch (PlaywrightException e) {
+              // An element can have no size of its own while its content is on screen
+              // around it, as a map pin does. Playwright refuses to click it, so the
+              // click goes to its position.
+              var box = element.boundingBox();
+              if (box == null || (box.width > 0 && box.height > 0)) {
+                throw e;
+              }
+              page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
             }
           });
     }
