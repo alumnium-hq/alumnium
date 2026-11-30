@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Downloads Test</title>
+  </head>
+  <body>
+    <h1>Downloads</h1>
+
+    <!-- The server answers with `Content-Disposition: attachment`. -->
+    <a href="/report.csv">Download report</a>
+
+    <!-- The page builds the file itself, the way client-side exports do. -->
+    <button id="export" type="button">Export table</button>
+
+    <script>
+      document.getElementById("export").addEventListener("click", () => {
+        const blob = new Blob(["id,status\n1,Pending\n2,Pending\n"], {
+          type: "text/csv",
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "export.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      });
+    </script>
+  </body>
+</html>
