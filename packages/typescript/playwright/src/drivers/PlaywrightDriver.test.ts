@@ -136,6 +136,7 @@ describe("PlaywrightDriver", () => {
     };
     const element = {
       evaluate: vi.fn(async () => "BUTTON"),
+      boundingBox: vi.fn(async () => ({ x: 0, y: 0, width: 80, height: 20 })),
       click: vi.fn(async () => onWindowOpen()),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -174,6 +175,7 @@ describe("PlaywrightDriver", () => {
     };
     const element = {
       evaluate: vi.fn(async () => "BUTTON"),
+      boundingBox: vi.fn(async () => ({ x: 0, y: 0, width: 80, height: 20 })),
       click: vi.fn(),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -185,6 +187,23 @@ describe("PlaywrightDriver", () => {
 
     expect(context.waitForEvent).not.toHaveBeenCalled();
     expect(driver.page).toBe(page);
+    expect(element.click).toHaveBeenCalledWith({ force: true });
+
+    // A map pin has no size of its own: the click goes to its sized content.
+    const content = { click: vi.fn() };
+    const pin = {
+      evaluate: vi.fn(async () => "GMP-ADVANCED-MARKER"),
+      boundingBox: vi.fn(async () => ({ x: 400, y: 300, width: 0, height: 0 })),
+      evaluateHandle: vi.fn(async () => ({ asElement: () => content })),
+      click: vi.fn(),
+    };
+    await new ClickTestPlaywrightDriver(
+      page as unknown as Page,
+      pin as unknown as Locator,
+    ).click(1);
+
+    expect(content.click).toHaveBeenCalledWith({ force: true });
+    expect(pin.click).not.toHaveBeenCalled();
   });
 
   it("serializes AX nodes without fetching DOM metadata", async () => {
