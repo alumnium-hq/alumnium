@@ -408,7 +408,7 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
 
   async #scrollElementIntoCenter(element: WebElement): Promise<void> {
     await this.driver.executeScript(
-      "arguments[0].scrollIntoView({block: 'center'});",
+      "arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});",
       element,
     );
   }

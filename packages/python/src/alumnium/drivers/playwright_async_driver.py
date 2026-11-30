@@ -394,7 +394,7 @@ class PlaywrightAsyncDriver(BaseDriver):
             await self._scroll_element_into_center(element)
 
     async def _scroll_element_into_center(self, element: Locator):
-        await element.evaluate("el => el.scrollIntoView({block: 'center'})")
+        await element.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
 
     async def _wait_for_page_to_load(self):
         if self.client is None:

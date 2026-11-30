@@ -316,7 +316,7 @@ class PlaywrightDriver(BaseDriver):
             self._scroll_element_into_center(element)
 
     def _scroll_element_into_center(self, element: Locator):
-        element.evaluate("el => el.scrollIntoView({block: 'center'})")
+        element.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
 
     def _wait_for_page_to_load(self):
         if self.client is None:
