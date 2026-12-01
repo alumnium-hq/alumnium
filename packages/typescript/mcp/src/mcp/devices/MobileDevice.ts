@@ -11,6 +11,7 @@ export function createMobileDevice(platform: string): MobileDevice | undefined {
   if (
     platform === "ios" &&
     (Env.ALUMNIUM_DRIVER === "maestro" || Env.ALUMNIUM_DRIVER === "xcode")
-  )
+  ) {
     return new IosSimulator();
+  }
 }

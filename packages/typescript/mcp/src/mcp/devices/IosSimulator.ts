@@ -34,8 +34,9 @@ export class IosSimulator implements MobileDevice {
       );
       device = created.stdout.trim();
     }
-    if (existing?.state !== "Booted")
+    if (existing?.state !== "Booted") {
       await exec("xcrun", ["simctl", "boot", device], commandOptions);
+    }
     await exec("xcrun", ["simctl", "bootstatus", device, "-b"], commandOptions);
     let app = options.app;
     if (app && /\.app[\\/]?$/.test(app) && existsSync(app)) {

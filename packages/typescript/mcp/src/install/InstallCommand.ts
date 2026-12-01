@@ -40,10 +40,11 @@ export const InstallCommand = CliCommand.define({
     switch (args.driver) {
       case "maestro":
       case "xcode":
-        if (args.platform !== "ios")
+        if (args.platform !== "ios") {
           throw new Error(
             "Automatic Android emulator installation is not supported yet",
           );
+        }
         await resolveIosSimulatorProfile();
         logger.info("iOS Simulator runtime is ready");
         break;

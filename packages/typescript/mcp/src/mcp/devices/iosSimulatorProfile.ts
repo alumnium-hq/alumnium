@@ -73,10 +73,11 @@ export async function findIosSimulator(device?: string, signal?: AbortSignal) {
       entry.udid.toLowerCase() === device.toLowerCase() ||
       entry.name === device,
   );
-  if (matches.length > 1)
+  if (matches.length > 1) {
     throw new Error(
       `Multiple iOS simulators match "${device}"; select a simulator by UDID`,
     );
+  }
   return matches[0];
 }
 
@@ -110,22 +111,24 @@ export async function resolveIosSimulatorProfile(
     device
       ? type.name === device || type.identifier === device
       : isDefaultDevice(type);
-  if (!catalog.devicetypes.some(matchesDevice))
+  if (!catalog.devicetypes.some(matchesDevice)) {
     throw new Error(
       device
         ? `No available iOS simulator or device type matches "${device}"`
         : "Xcode has no iPhone device profiles. Complete Xcode's first-launch setup before creating a simulator",
     );
+  }
   let profile = findProfile(catalog, version, matchesDevice);
   if (!profile) {
     await installRuntime(version, signal);
     catalog = await readCatalog(signal);
     profile = findProfile(catalog, version, matchesDevice);
   }
-  if (!profile)
+  if (!profile) {
     throw new Error(
       `No compatible ${device ?? "iPhone"} simulator is available for iOS ${version} after runtime installation. Check the iOS runtime in Xcode Settings > Components`,
     );
+  }
   return profile;
 }
 
@@ -179,12 +182,13 @@ function findProfile(
             (supported) => supported.identifier === type.identifier,
           )),
     );
-    if (deviceType)
+    if (deviceType) {
       return {
         name: deviceType.name,
         deviceType: deviceType.identifier,
         runtime: runtime.identifier,
       };
+    }
   }
 }
 
@@ -234,13 +238,15 @@ function startRuntimeInstallation(version: string) {
     );
     child.once("error", reject);
     child.once("close", (code, signal) => {
-      if (code === 0) resolve();
-      else
+      if (code === 0) {
+        resolve();
+      } else {
         reject(
           new Error(
             `Xcode could not install the iOS ${version} Simulator runtime (${signal ?? code}). Check the download output and available disk space, then retry`,
           ),
         );
+      }
     });
   }).finally(() => {
     if (installation?.controller === controller) installation = undefined;

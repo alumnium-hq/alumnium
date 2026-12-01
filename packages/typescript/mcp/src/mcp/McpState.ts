@@ -107,10 +107,11 @@ export abstract class McpState {
     start: () => Promise<T>,
     device?: MobileDevice,
   ): Promise<T> {
-    if (this.#cleanupAllPromise)
+    if (this.#cleanupAllPromise) {
       throw new Error(
         "Cannot start a driver while MCP sessions are shutting down",
       );
+    }
     this.#registerCleanupHooks();
     const controller = new AbortController();
     const starting = {
