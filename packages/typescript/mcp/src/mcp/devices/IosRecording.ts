@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
+import path from "node:path";
 import { Logger } from "@alumnium/core/internal";
 
 const logger = Logger.get(import.meta.url);
@@ -17,6 +18,7 @@ export class IosRecording {
   #file?: string;
 
   async start(device: string, file: string): Promise<void> {
+    await fs.mkdir(path.dirname(file), { recursive: true });
     this.#file = file;
     const child = spawn(
       "xcrun",

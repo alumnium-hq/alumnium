@@ -235,7 +235,7 @@ export const startMcpTool = McpTool.define("start", {
     const mobileDevice = createMobileDevice(
       platformName,
       (recordVideos ?? Env.ALUMNIUM_MCP_RECORD_VIDEOS)
-        ? await artifactsStore.ensureFilePath("videos/ios.mp4")
+        ? artifactsStore.resolve("videos/ios.mp4")
         : undefined,
     );
     return McpState.startDriver(async () => {
