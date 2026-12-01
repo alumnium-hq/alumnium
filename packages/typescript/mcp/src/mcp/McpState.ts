@@ -27,6 +27,8 @@ export namespace McpState {
     readonly artifactsStore: McpArtifactsStore;
     stepCounter: number;
     readonly device?: MobileDevice | undefined;
+    /** Where to save the Appium screen recording, relative to the artifacts directory. */
+    readonly videoPath?: string | undefined;
     cleanup?: Promise<[string, LlmUsageStats]>;
   }
 }
@@ -62,6 +64,7 @@ export abstract class McpState {
     mcpDriver: McpDriver,
     artifactsStore: McpArtifactsStore,
     device?: MobileDevice,
+    videoPath?: string,
   ): void {
     this.#registerCleanupHooks();
 
@@ -71,6 +74,7 @@ export abstract class McpState {
       artifactsStore: artifactsStore,
       stepCounter: 1,
       device,
+      videoPath,
     };
 
     logger.debug(`Registered driver ${id}`);
@@ -143,9 +147,18 @@ export abstract class McpState {
     id: string,
     state: McpState.Driver,
   ): Promise<[string, LlmUsageStats]> {
-    const { al, artifactsStore, device } = state;
+    const { al, artifactsStore, device, mcpDriver, videoPath } = state;
     try {
       const stats = await al.getStats();
+      if (videoPath && "saveRecordingScreen" in mcpDriver) {
+        try {
+          await mcpDriver.saveRecordingScreen(
+            await artifactsStore.ensureFilePath(videoPath),
+          );
+        } catch (error) {
+          logger.warn(`Appium video could not be saved: ${error}`);
+        }
+      }
       if (al.driver instanceof PlaywrightDriver) {
         const tracePath = await artifactsStore.ensureFilePath("trace.zip");
         await al.driver.page.context().tracing.stop({ path: tracePath });

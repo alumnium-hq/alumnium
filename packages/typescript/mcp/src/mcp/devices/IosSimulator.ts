@@ -1,17 +1,27 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { exec } from "@alumnium/core/internal";
+import { exec, Logger } from "@alumnium/core/internal";
 import type { McpDriver } from "../mcpDrivers.ts";
+import { IosRecording } from "./IosRecording.ts";
 import {
   findIosSimulator,
   resolveIosSimulatorProfile,
 } from "./iosSimulatorProfile.ts";
 import type { MobileDevice } from "./MobileDevice.ts";
 
+const logger = Logger.get(import.meta.url);
+
 export class IosSimulator implements MobileDevice {
+  readonly #videoPath: string | undefined;
+  #recording: IosRecording | undefined;
   #closing: Promise<void> | undefined;
   #preparing: Promise<McpDriver.MobileOptions> | undefined;
   readonly #preparation = new AbortController();
+
+  /** @param videoPath Where to save a video of the session; no video is recorded without it. */
+  constructor(videoPath?: string) {
+    this.#videoPath = videoPath;
+  }
 
   prepare(options: McpDriver.MobileOptions): Promise<McpDriver.MobileOptions> {
     this.#preparing = this.#prepare(options);
@@ -53,6 +63,15 @@ export class IosSimulator implements MobileDevice {
       );
       app = bundle.stdout.trim();
     }
+    if (this.#videoPath) {
+      const recording = new IosRecording();
+      try {
+        await recording.start(device, this.#videoPath);
+        this.#recording = recording;
+      } catch (error) {
+        logger.warn(`iOS video recording failed: ${error}`);
+      }
+    }
     return {
       ...options,
       device,
@@ -68,5 +87,10 @@ export class IosSimulator implements MobileDevice {
   async #close(): Promise<void> {
     this.#preparation.abort();
     await this.#preparing?.catch(() => {});
+    try {
+      await this.#recording?.stop();
+    } catch (error) {
+      logger.warn(`iOS video finalization failed: ${error}`);
+    }
   }
 }
