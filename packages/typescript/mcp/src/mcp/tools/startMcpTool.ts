@@ -94,7 +94,7 @@ export const startMcpTool = McpTool.define("start", {
             - "planner" (boolean) — enable/disable planner agent;
             - "profile" (string) — name of a persistent browser profile; cookies, sessions, and storage are preserved across restarts in ~/.alumnium/profiles/{name}, e.g. "personal";
             - "proxy" (object) — HTTP/HTTPS/SOCKS5 proxy, supported for Selenium and Playwright, e.g. {"server": "http://myproxy.com:3128", "bypass": ".com, chromium.org", "username": "usr", "password": "pwd"}; if omitted, the http_proxy/HTTP_PROXY/https_proxy/HTTPS_PROXY environment variables are used automatically;
-            - "recordVideos" (boolean, default true) — record video of the browser session (Playwright) or the iOS simulator (Maestro and Xcode). Can also be disabled via ALUMNIUM_MCP_RECORD_VIDEOS=false;
+            - "recordVideos" (boolean, default true) — record video of the browser session (Playwright), the mobile device (Appium), or the iOS simulator (Maestro and Xcode). Can also be disabled via ALUMNIUM_MCP_RECORD_VIDEOS=false;
             - "userAgent" (string) — custom User-Agent header sent with every request, supported for Selenium and Playwright.
 
           Example: '{"platformName": "chrome", "alumnium:options": {"headless": true, "executablePath": "/Applications/Arc.app/Contents/MacOS/Arc", "profile": "work"}}'.
@@ -232,11 +232,10 @@ export const startMcpTool = McpTool.define("start", {
 
     logger.info(`Starting driver ${id} for platform: ${platformName}`);
 
+    const recordsVideos = recordVideos ?? Env.ALUMNIUM_MCP_RECORD_VIDEOS;
     const mobileDevice = createMobileDevice(
       platformName,
-      (recordVideos ?? Env.ALUMNIUM_MCP_RECORD_VIDEOS)
-        ? artifactsStore.resolve("videos/ios.mp4")
-        : undefined,
+      recordsVideos ? artifactsStore.resolve("videos/ios.mp4") : undefined,
     );
     return McpState.startDriver(async () => {
       let al: Alumni | undefined;
@@ -345,6 +344,19 @@ export const startMcpTool = McpTool.define("start", {
           navigationPolicy,
         });
 
+        let videoPath: string | undefined;
+        if (recordsVideos && "startRecordingScreen" in driver) {
+          try {
+            // Appium stops after 3 minutes by default; these are the platform maximums.
+            await driver.startRecordingScreen({
+              timeLimit: platform === "ios" ? 4200 : 1800,
+            });
+            videoPath = `videos/${platform}.mp4`;
+          } catch (error) {
+            logger.warn(`Appium video recording failed: ${error}`);
+          }
+        }
+
         if (geolocation) await al.driver.setGeolocation(...geolocation);
 
         // Apply driver options to Alumnium driver
@@ -379,7 +391,14 @@ export const startMcpTool = McpTool.define("start", {
           driverName += " (cloakbrowser)";
         }
 
-        McpState.registerDriver(id, al, driver, artifactsStore, mobileDevice);
+        McpState.registerDriver(
+          id,
+          al,
+          driver,
+          artifactsStore,
+          mobileDevice,
+          videoPath,
+        );
 
         return [
           {
