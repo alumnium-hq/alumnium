@@ -204,18 +204,12 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
 
       // Whatever the change analysis setting, so that a caller can read a downloaded file as soon
       // as the action returns.
-      const downloadsSettled =
-        executedSteps.length > 0 ? await this.driver.waitForDownloads() : true;
+      if (executedSteps.length > 0) await this.driver.waitForDownloads();
 
       let changes = "";
       if (this.changeAnalysis && executedSteps.length > 0) {
         this.driver.resetAccessibilityTree();
-        changes = describeDownloads({
-          downloads: this.driver.downloads.slice(beforeDownloads),
-          errors: this.driver.downloadErrors.slice(beforeDownloadErrors),
-          settled: downloadsSettled,
-        });
-        changes += await this.client.analyzeChanges({
+        const analysis = await this.client.analyzeChanges({
           beforeAccessibilityTree: beforeTree!,
           beforeUrl: beforeUrl!,
           afterAccessibilityTree: await (
@@ -225,6 +219,15 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
           app,
           cache: options.cache,
         });
+        // A page that builds the file itself starts the download a moment after the action
+        // returns. The analysis gave it that moment, so wait again before listing the files.
+        const downloadsSettled = await this.driver.waitForDownloads();
+        changes =
+          describeDownloads({
+            downloads: this.driver.downloads.slice(beforeDownloads),
+            errors: this.driver.downloadErrors.slice(beforeDownloadErrors),
+            settled: downloadsSettled,
+          }) + analysis;
       }
 
       return {

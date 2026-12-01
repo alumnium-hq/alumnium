@@ -45,6 +45,20 @@ describe("Alumni", () => {
       );
     });
 
+    it("reports a download that starts while the changes are analyzed", async () => {
+      const { al, driver, analyzeChanges } = setupDo({ changeAnalysis: true });
+      analyzeChanges.mockImplementation(() => {
+        driver.downloads.push("/downloads/late.csv");
+        return Promise.resolve("The table was exported.");
+      });
+
+      const { changes } = await al.do("export the report");
+
+      expect(changes).toBe(
+        "File /downloads/late.csv was downloaded. The table was exported.",
+      );
+    });
+
     it("says when a download did not finish in time", async () => {
       const { al, driver } = setupDo({ changeAnalysis: true });
       driver.settled = false;
@@ -95,6 +109,7 @@ function setupDo(options: { changeAnalysis: boolean; steps?: string[] }) {
     onWait: () => {},
     waitForDownloads: vi.fn(() => {
       driver.onWait();
+      driver.onWait = () => {};
       return Promise.resolve(driver.settled);
     }),
   };
