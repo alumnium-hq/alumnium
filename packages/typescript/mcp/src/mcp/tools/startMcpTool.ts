@@ -348,9 +348,14 @@ export const startMcpTool = McpTool.define("start", {
         if (recordsVideos && "startRecordingScreen" in driver) {
           try {
             // Appium stops after 3 minutes by default; these are the platform maximums.
-            await driver.startRecordingScreen({
-              timeLimit: platform === "ios" ? 4200 : 1800,
-            });
+            const timeLimit = platform === "ios" ? 4200 : 1800;
+            // iOS defaults to MJPEG, about 60 times larger than H.264, so ask for H.264 and
+            // fall back to the default when the Appium host's ffmpeg has no libx264.
+            await (platform === "ios"
+              ? driver
+                  .startRecordingScreen({ timeLimit, videoType: "libx264" })
+                  .catch(() => driver.startRecordingScreen({ timeLimit }))
+              : driver.startRecordingScreen({ timeLimit }));
             videoPath = `videos/${platform}.mp4`;
           } catch (error) {
             logger.warn(`Appium video recording failed: ${error}`);
