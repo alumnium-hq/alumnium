@@ -71,6 +71,10 @@ export class FileTestCache implements TestCache {
     this.#staged.set(recording.id, structuredClone(recording));
   }
 
+  async touch(id: Recording.Id): Promise<void> {
+    await this.#store.touch(fileName(id));
+  }
+
   async save(): Promise<void> {
     const staged = [...this.#staged];
     if (!staged.length) return;

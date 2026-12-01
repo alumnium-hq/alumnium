@@ -9,6 +9,8 @@ import {
 import { FileTestCache } from "./FileTestCache.ts";
 import { Recording } from "./Recording.ts";
 
+const LONG_AGO = new Date("2026-01-01T00:00:00.000Z");
+
 function createRecording(text: string, version = 1): Recording.Type {
   return {
     id: Recording.textToId(text),
@@ -27,6 +29,15 @@ describe("FileTestCache", () => {
 
   function createCache() {
     return new FileTestCache({ dir: dir.cur.path });
+  }
+
+  async function saveLongAgo(recording: Recording.Type): Promise<string> {
+    const cache = createCache();
+    await cache.update(recording);
+    await cache.save();
+    const filePath = path.join(dir.cur.path, `${recording.id}.json`);
+    await fs.utimes(filePath, LONG_AGO, LONG_AGO);
+    return filePath;
   }
 
   it("defaults to the tests directory of the cache path", () => {
@@ -133,6 +144,34 @@ describe("FileTestCache", () => {
       createRecording("test", 2),
     );
     expect(await createCache().lookup("test")).toBeNull();
+  });
+
+  it("leaves a saved recording's mtime alone on lookup", async () => {
+    const recording = createRecording("test");
+    const filePath = await saveLongAgo(recording);
+
+    await createCache().lookup("test");
+
+    expect((await fs.stat(filePath)).mtime).toEqual(LONG_AGO);
+  });
+
+  it("touches a saved recording without changing it", async () => {
+    const recording = createRecording("test");
+    const filePath = await saveLongAgo(recording);
+
+    await createCache().touch(recording.id);
+
+    expect((await fs.stat(filePath)).mtimeMs).toBeGreaterThan(
+      LONG_AGO.getTime(),
+    );
+    expect(await createCache().lookup("test")).toEqual(recording);
+  });
+
+  it("touches nothing when there's no saved recording", async () => {
+    await expect(
+      createCache().touch(Recording.textToId("test")),
+    ).resolves.toBeUndefined();
+    expect(await fs.readdir(dir.cur.path)).toEqual([]);
   });
 
   it("misses a recording that fails to parse", async () => {
