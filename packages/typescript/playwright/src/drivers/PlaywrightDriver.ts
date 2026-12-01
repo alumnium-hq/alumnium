@@ -35,11 +35,11 @@ import {
   waitForPageStability,
   ZoomTool,
 } from "@alumnium/core/internal";
-
 // NOTE: While macros work well in Bun, it fails when using Alumnium client from
 // Node.js. A solution could be "node:sea" module, but current Bun version
 // doesn't support it. For now, we bundle assets with scripts/generate.ts.
 // import { readScript } from "@alumnium/core" with { type: "macro" };
+import { PlaywrightDownloads } from "./PlaywrightDownloads.ts";
 
 const { tracer, logger } = Telemetry.get(import.meta.url);
 const { span } = tracer.dec();
@@ -119,6 +119,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   public newTabTimeout = 10_000;
   public autoswitchToNewTab = true;
   public fullPageScreenshot = Env.ALUMNIUM_FULL_PAGE_SCREENSHOT;
+  #downloads = new PlaywrightDownloads();
 
   constructor(page: Page) {
     super();
@@ -134,6 +135,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   private trackPage(page: Page): void {
     if (this.trackedPages.has(page)) return;
     this.trackedPages.add(page);
+    this.#downloads.watch(page);
     page.on("close", () => this.onPageClose(page));
   }
 
@@ -436,9 +438,35 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     );
   }
 
+  /**
+   * Directory downloaded files are saved to, under the names the browser suggests. A temporary
+   * directory is created for the first download when unset.
+   */
+  get downloadsDir(): string | undefined {
+    return this.#downloads.dir;
+  }
+
+  set downloadsDir(dir: string | undefined) {
+    this.#downloads.dir = dir;
+  }
+
+  override get downloads(): readonly string[] {
+    return this.#downloads.saved;
+  }
+
+  override get downloadErrors(): readonly string[] {
+    return this.#downloads.errors;
+  }
+
+  override waitForDownloads(timeout?: number): Promise<boolean> {
+    return this.#downloads.wait(timeout);
+  }
+
   @span("driver.quit", BaseDriver.spanAttrs)
   async quit(): Promise<void> {
     await this.cdpReady;
+    // Closing the page deletes a download that is still being saved.
+    await this.waitForDownloads();
     await this.page.close();
   }
 

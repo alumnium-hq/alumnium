@@ -15,6 +15,7 @@ import { BaseTool, type ToolClass } from "../tools/BaseTool.ts";
 import { retry } from "../utils/retry.ts";
 import { Area } from "./Area.ts";
 import { Cache } from "./Cache.ts";
+import { describeDownloads } from "./describeDownloads.ts";
 import { AssertionError } from "./errors/AssertionError.ts";
 import type { DoResult, DoStep } from "./result.ts";
 
@@ -149,6 +150,8 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         ? await initialAccessibilityTree.toStr()
         : null;
       const beforeUrl = this.changeAnalysis ? await this.driver.url() : null;
+      const beforeDownloads = this.driver.downloads.length;
+      const beforeDownloadErrors = this.driver.downloadErrors.length;
       const { explanation, steps } = await this.client.planActions({
         goal,
         params: options.params,
@@ -199,10 +202,20 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         executedSteps.push({ name: step, tools: calledTools });
       }
 
+      // Whatever the change analysis setting, so that a caller can read a downloaded file as soon
+      // as the action returns.
+      const downloadsSettled =
+        executedSteps.length > 0 ? await this.driver.waitForDownloads() : true;
+
       let changes = "";
       if (this.changeAnalysis && executedSteps.length > 0) {
         this.driver.resetAccessibilityTree();
-        changes = await this.client.analyzeChanges({
+        changes = describeDownloads({
+          downloads: this.driver.downloads.slice(beforeDownloads),
+          errors: this.driver.downloadErrors.slice(beforeDownloadErrors),
+          settled: downloadsSettled,
+        });
+        changes += await this.client.analyzeChanges({
           beforeAccessibilityTree: beforeTree!,
           beforeUrl: beforeUrl!,
           afterAccessibilityTree: await (

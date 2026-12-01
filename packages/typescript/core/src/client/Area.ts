@@ -96,6 +96,9 @@ export class Area<TDriver extends BaseDriver = BaseDriver> {
           executedSteps.push({ name: step, tools: calledTools });
         }
 
+        // So that a caller can read a downloaded file as soon as the action returns.
+        if (executedSteps.length > 0) await this.driver.waitForDownloads();
+
         return {
           explanation: finalExplanation,
           steps: executedSteps,

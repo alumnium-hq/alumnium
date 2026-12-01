@@ -90,6 +90,27 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract printToPdf(filepath: string): Promise<void>;
   abstract checkNavigationPolicy(url?: string): void | Promise<void>;
 
+  /**
+   * Paths of the files downloaded since the driver started, in the order the downloads finished.
+   * Always empty for a driver that does not save downloads.
+   */
+  get downloads(): readonly string[] {
+    return [];
+  }
+
+  /** Why each failed download failed, in the order the downloads failed. */
+  get downloadErrors(): readonly string[] {
+    return [];
+  }
+
+  /**
+   * Waits for the downloads in progress, so that `downloads` holds only complete files.
+   * Resolves `false` when some are still in progress after `timeout` milliseconds.
+   */
+  waitForDownloads(_timeout?: number): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
   static readonly spanAttrs = spanAttrs;
 
   //#region Stateful
