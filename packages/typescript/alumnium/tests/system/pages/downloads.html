@@ -8,15 +8,34 @@
   <body>
     <h1>Downloads</h1>
 
-    <!-- The server answers with `Content-Disposition: attachment`. -->
-    <a href="/report.csv">Download report</a>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>Pending</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>Pending</td>
+        </tr>
+      </tbody>
+    </table>
 
-    <!-- The page builds the file itself, the way client-side exports do. -->
+    <a href="/report.csv">Download report</a>
     <button id="export" type="button">Export table</button>
 
     <script>
       document.getElementById("export").addEventListener("click", () => {
-        const blob = new Blob(["id,status\n1,Pending\n2,Pending\n"], {
+        const rows = [...document.querySelectorAll("tbody tr")].map((row) =>
+          [...row.cells].map((cell) => cell.textContent).join(","),
+        );
+        const blob = new Blob([["id,status", ...rows, ""].join("\n")], {
           type: "text/csv",
         });
         const link = document.createElement("a");

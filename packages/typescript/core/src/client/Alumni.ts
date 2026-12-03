@@ -15,7 +15,6 @@ import { BaseTool, type ToolClass } from "../tools/BaseTool.ts";
 import { retry } from "../utils/retry.ts";
 import { Area } from "./Area.ts";
 import { Cache } from "./Cache.ts";
-import { describeDownloads } from "./describeDownloads.ts";
 import { AssertionError } from "./errors/AssertionError.ts";
 import type { DoResult, DoStep } from "./result.ts";
 
@@ -150,8 +149,7 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         ? await initialAccessibilityTree.toStr()
         : null;
       const beforeUrl = this.changeAnalysis ? await this.driver.url() : null;
-      const beforeDownloads = this.driver.downloads.length;
-      const beforeDownloadErrors = this.driver.downloadErrors.length;
+      const beforeDownloads = this.driver.downloads.copy();
       const { explanation, steps } = await this.client.planActions({
         goal,
         params: options.params,
@@ -202,10 +200,6 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         executedSteps.push({ name: step, tools: calledTools });
       }
 
-      // Whatever the change analysis setting, so that a caller can read a downloaded file as soon
-      // as the action returns.
-      if (executedSteps.length > 0) await this.driver.waitForDownloads();
-
       let changes = "";
       if (this.changeAnalysis && executedSteps.length > 0) {
         this.driver.resetAccessibilityTree();
@@ -219,15 +213,8 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
           app,
           cache: options.cache,
         });
-        // A page that builds the file itself starts the download a moment after the action
-        // returns. The analysis gave it that moment, so wait again before listing the files.
-        const downloadsSettled = await this.driver.waitForDownloads();
-        changes =
-          describeDownloads({
-            downloads: this.driver.downloads.slice(beforeDownloads),
-            errors: this.driver.downloadErrors.slice(beforeDownloadErrors),
-            settled: downloadsSettled,
-          }) + analysis;
+        const downloads = this.driver.downloads.since(beforeDownloads);
+        changes = `${downloads} ${analysis}`.trim();
       }
 
       return {

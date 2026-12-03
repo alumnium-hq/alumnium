@@ -20,7 +20,6 @@ import {
   Telemetry,
   ZoomTool,
 } from "@alumnium/core/internal";
-import { PlaywrightDriver } from "@alumnium/playwright";
 import { McpArtifactsStore } from "../McpArtifactsStore.ts";
 import {
   createChromeDriver,
@@ -443,9 +442,7 @@ export const startMcpTool = McpTool.define("start", {
       navigationPolicy,
     });
 
-    // Downloaded files are kept with the session's other artifacts.
-    if (al.driver instanceof PlaywrightDriver)
-      al.driver.downloadsDir = artifactsStore.resolve("downloads");
+    al.driver.downloads.dir = artifactsStore.resolve("downloads");
 
     // Apply driver options to Alumnium driver
     if (Object.keys(driverSettings).length) {

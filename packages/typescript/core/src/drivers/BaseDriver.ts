@@ -10,6 +10,7 @@ import type { ZoomTool } from "../tools/ZoomTool.ts";
 import { TreeDevDrill } from "../tree/dev/TreeDevDrill.ts";
 import { TreeDevDrillError } from "../tree/dev/TreeDevDrillError.ts";
 import { TreeDevDrillStore } from "../tree/dev/TreeDevDrillStore.ts";
+import { Downloads } from "./Downloads.ts";
 import type { Driver } from "./Driver.ts";
 import type { Keys } from "./keys.ts";
 
@@ -32,6 +33,7 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract supportedTools: Set<ToolClass>;
   protected abstract fetchAccessibilityTree(): Promise<BaseAccessibilityTree>;
 
+  readonly downloads = new Downloads();
   navigationPolicy: NavigationPolicy = NavigationPolicy.create({});
   #cachedAccessibilityTree: BaseAccessibilityTree | null = null;
 
@@ -89,27 +91,6 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract waitForSelector(selector: string, timeout?: number): Promise<void>;
   abstract printToPdf(filepath: string): Promise<void>;
   abstract checkNavigationPolicy(url?: string): void | Promise<void>;
-
-  /**
-   * Paths of the files downloaded since the driver started, in the order the downloads finished.
-   * Always empty for a driver that does not save downloads.
-   */
-  get downloads(): readonly string[] {
-    return [];
-  }
-
-  /** Why each failed download failed, in the order the downloads failed. */
-  get downloadErrors(): readonly string[] {
-    return [];
-  }
-
-  /**
-   * Waits for the downloads in progress, so that `downloads` holds only complete files.
-   * Resolves `false` when some are still in progress after `timeout` milliseconds.
-   */
-  waitForDownloads(_timeout?: number): Promise<boolean> {
-    return Promise.resolve(true);
-  }
 
   static readonly spanAttrs = spanAttrs;
 

@@ -35,11 +35,12 @@ import {
   waitForPageStability,
   ZoomTool,
 } from "@alumnium/core/internal";
+import { Downloads } from "./Downloads.ts";
+
 // NOTE: While macros work well in Bun, it fails when using Alumnium client from
 // Node.js. A solution could be "node:sea" module, but current Bun version
 // doesn't support it. For now, we bundle assets with scripts/generate.ts.
 // import { readScript } from "@alumnium/core" with { type: "macro" };
-import { PlaywrightDownloads } from "./PlaywrightDownloads.ts";
 
 const { tracer, logger } = Telemetry.get(import.meta.url);
 const { span } = tracer.dec();
@@ -119,7 +120,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   public newTabTimeout = 10_000;
   public autoswitchToNewTab = true;
   public fullPageScreenshot = Env.ALUMNIUM_FULL_PAGE_SCREENSHOT;
-  #downloads = new PlaywrightDownloads();
+  override readonly downloads = new Downloads();
 
   constructor(page: Page) {
     super();
@@ -135,7 +136,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   private trackPage(page: Page): void {
     if (this.trackedPages.has(page)) return;
     this.trackedPages.add(page);
-    this.#downloads.watch(page);
+    this.downloads.watch(page);
     page.on("close", () => this.onPageClose(page));
   }
 
@@ -344,11 +345,11 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     const tagName = await element.evaluate((el: HTMLElement) => el.tagName);
     if (tagName?.toLowerCase() === "option") {
       const value = await element.evaluate((el: HTMLElement) => el.value);
-      await this.autoswitchToNewTabAction(async () => {
+      await this.synchronizeState(async () => {
         await element.locator("xpath=ancestor::select").selectOption(value);
       });
     } else {
-      await this.autoswitchToNewTabAction(async () => {
+      await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
         await element.click({ force: true });
       });
@@ -433,40 +434,13 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
       PageDown: "PageDown",
     };
 
-    await this.autoswitchToNewTabAction(() =>
-      this.page.keyboard.press(keyMap[key]),
-    );
-  }
-
-  /**
-   * Directory downloaded files are saved to, under the names the browser suggests. A temporary
-   * directory is created for the first download when unset.
-   */
-  get downloadsDir(): string | undefined {
-    return this.#downloads.dir;
-  }
-
-  set downloadsDir(dir: string | undefined) {
-    this.#downloads.dir = dir;
-  }
-
-  override get downloads(): readonly string[] {
-    return this.#downloads.saved;
-  }
-
-  override get downloadErrors(): readonly string[] {
-    return this.#downloads.errors;
-  }
-
-  override waitForDownloads(timeout?: number): Promise<boolean> {
-    return this.#downloads.wait(timeout);
+    await this.synchronizeState(() => this.page.keyboard.press(keyMap[key]));
   }
 
   @span("driver.quit", BaseDriver.spanAttrs)
   async quit(): Promise<void> {
     await this.cdpReady;
-    // Closing the page deletes a download that is still being saved.
-    await this.waitForDownloads();
+    await this.downloads.wait();
     await this.page.close();
   }
 
@@ -954,6 +928,11 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
         logger.debug("  <- Page finished loading");
       }
     });
+  }
+
+  private async synchronizeState(action: () => Promise<void>): Promise<void> {
+    await this.autoswitchToNewTabAction(action);
+    await this.downloads.wait();
   }
 
   private async autoswitchToNewTabAction(
