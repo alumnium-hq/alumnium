@@ -344,6 +344,8 @@ export const startMcpTool = McpTool.define("start", {
           navigationPolicy,
         });
 
+        al.driver.downloads.dir = artifactsStore.resolve("downloads");
+
         let videoPath: string | undefined;
         if (recordsVideos && "startRecordingScreen" in driver) {
           try {

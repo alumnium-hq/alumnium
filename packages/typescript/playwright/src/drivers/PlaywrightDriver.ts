@@ -35,6 +35,7 @@ import {
   waitForPageStability,
   ZoomTool,
 } from "@alumnium/core/internal";
+import { Downloads } from "./Downloads.ts";
 
 // NOTE: While macros work well in Bun, it fails when using Alumnium client from
 // Node.js. A solution could be "node:sea" module, but current Bun version
@@ -120,6 +121,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   public newTabTimeout = 10_000;
   public autoswitchToNewTab = true;
   public fullPageScreenshot = Env.ALUMNIUM_FULL_PAGE_SCREENSHOT;
+  override readonly downloads = new Downloads();
 
   constructor(page: Page) {
     super();
@@ -135,6 +137,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   private trackPage(page: Page): void {
     if (this.trackedPages.has(page)) return;
     this.trackedPages.add(page);
+    this.downloads.watch(page);
     page.on("close", () => this.onPageClose(page));
   }
 
@@ -343,11 +346,11 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     const tagName = await element.evaluate((el: HTMLElement) => el.tagName);
     if (tagName?.toLowerCase() === "option") {
       const value = await element.evaluate((el: HTMLElement) => el.value);
-      await this.autoswitchToNewTabAction(async () => {
+      await this.synchronizeState(async () => {
         await element.locator("xpath=ancestor::select").selectOption(value);
       });
     } else {
-      await this.autoswitchToNewTabAction(async () => {
+      await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
         try {
           await element.click({ force: true });
@@ -444,9 +447,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
       PageDown: "PageDown",
     };
 
-    await this.autoswitchToNewTabAction(() =>
-      this.page.keyboard.press(keyMap[key]),
-    );
+    await this.synchronizeState(() => this.page.keyboard.press(keyMap[key]));
   }
 
   @span("driver.set_geolocation", BaseDriver.spanAttrs)
@@ -457,6 +458,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   @span("driver.quit", BaseDriver.spanAttrs)
   async quit(): Promise<void> {
     await this.cdpReady;
+    await this.downloads.wait();
     await this.page.close();
   }
 
@@ -951,6 +953,11 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
         logger.debug("  <- Page finished loading");
       }
     });
+  }
+
+  private async synchronizeState(action: () => Promise<void>): Promise<void> {
+    await this.autoswitchToNewTabAction(action);
+    await this.downloads.wait();
   }
 
   private async autoswitchToNewTabAction(

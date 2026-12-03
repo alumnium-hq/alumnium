@@ -149,6 +149,7 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         ? await initialAccessibilityTree.toStr()
         : null;
       const beforeUrl = this.changeAnalysis ? await this.driver.url() : null;
+      const beforeDownloads = this.driver.downloads.copy();
       const { explanation, steps } = await this.client.planActions({
         goal,
         params: options.params,
@@ -202,7 +203,7 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
       let changes = "";
       if (this.changeAnalysis && executedSteps.length > 0) {
         this.driver.resetAccessibilityTree();
-        changes = await this.client.analyzeChanges({
+        const analysis = await this.client.analyzeChanges({
           beforeAccessibilityTree: beforeTree!,
           beforeUrl: beforeUrl!,
           afterAccessibilityTree: await (
@@ -212,6 +213,8 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
           app,
           cache: options.cache,
         });
+        const downloads = this.driver.downloads.since(beforeDownloads);
+        changes = `${downloads} ${analysis}`.trim();
       }
 
       return {

@@ -10,6 +10,7 @@ import type { ZoomTool } from "../tools/ZoomTool.ts";
 import { TreeDevDrill } from "../tree/dev/TreeDevDrill.ts";
 import { TreeDevDrillError } from "../tree/dev/TreeDevDrillError.ts";
 import { TreeDevDrillStore } from "../tree/dev/TreeDevDrillStore.ts";
+import { Downloads } from "./Downloads.ts";
 import type { Driver } from "./Driver.ts";
 import type { Keys } from "./keys.ts";
 
@@ -32,6 +33,7 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract supportedTools: Set<ToolClass>;
   protected abstract fetchAccessibilityTree(): Promise<BaseAccessibilityTree>;
 
+  readonly downloads = new Downloads();
   navigationPolicy: NavigationPolicy = NavigationPolicy.create({});
   #cachedAccessibilityTree: BaseAccessibilityTree | null = null;
 
