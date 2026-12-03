@@ -3,6 +3,7 @@ import z from "zod";
 
 export namespace Recording {
   export type Id = z.infer<typeof Recording.Id>;
+  export type Key = z.infer<typeof Recording.Key>;
   export type Input = z.infer<typeof Recording.Input>;
   export type Content = z.infer<typeof Recording.Content>;
   export type ToolCall = z.infer<typeof Recording.ToolCall>;
@@ -25,6 +26,12 @@ export namespace Recording {
  */
 export abstract class Recording {
   static Id = z.string().brand("Recording.Id");
+
+  static Key = z.object({
+    text: z.string(),
+    agent: z.string(),
+  });
+
   static Input = z.record(z.string(), z.unknown());
 
   /**
@@ -97,7 +104,6 @@ export abstract class Recording {
      */
     version: z.number().int().positive(),
     text: z.string(),
-    /** Host agent that made the recording, e.g. `claude-code`. */
     agent: z.string(),
     alumnium: z.object({ version: z.string() }),
     /**

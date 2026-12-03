@@ -1,4 +1,5 @@
 export * from "./FileTestCache.ts";
+export * from "./masker/MaskedValues.ts";
 export * from "./masker/Masker.ts";
 export * from "./player/BashExecutor.ts";
 export * from "./player/McpExecutor.ts";

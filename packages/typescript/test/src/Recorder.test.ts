@@ -567,4 +567,144 @@ describe("Recorder", () => {
 
     expect(() => recorder.finish(PASSED)).not.toThrow();
   });
+
+  describe("masked values of an earlier recording", () => {
+    const maskResponsePaths = { "test-data/createUser": ["user.password"] };
+
+    /** Records a session creating a user, as a test data session would. */
+    function recordTestData() {
+      const recorder = createRecorder({
+        agent: "claude-test-data",
+        maskResponsePaths,
+      });
+      recorder.onToolUse({
+        id: "data-1",
+        server: "test-data",
+        tool: "createUser",
+        input: {},
+      });
+      recorder.onToolResult({
+        id: "data-1",
+        content: text('{"user": {"id": "user-1", "password": "s3cret"}}'),
+      });
+      recorder.onNarration({
+        narration: "assistant",
+        text: "Created user-1 with password s3cret",
+      });
+      return recorder;
+    }
+
+    it("masks the values in the later recording by the earlier masks", () => {
+      const testData = recordTestData();
+      testData.finish(PASSED);
+
+      const recorder = createRecorder({
+        agent: "claude-execution",
+        maskResponsePaths,
+        maskedValues: testData.maskedValues,
+      });
+      recorder.onToolUse({
+        id: "exec-1",
+        tool: "Bash",
+        input: { command: `login --user "user-1" --password s3cret` },
+      });
+      recorder.onToolResult({ id: "exec-1", content: "Logged in as user-1" });
+      recorder.onToolUse({
+        id: "exec-2",
+        server: "alumnium",
+        tool: "do",
+        input: { goal: "log in", params: { user: "user-1" } },
+      });
+      recorder.onToolResult({ id: "exec-2", content: "" });
+
+      const { steps, verdict } = recorder.finish({
+        status: "success",
+        details: "Logged in with s3cret",
+      });
+
+      expect(steps).toMatchObject([
+        {
+          call: {
+            input: {
+              command: `login --user "<tool-call.data_1.user.id>" --password <secret.data_1.user.password>`,
+            },
+          },
+          result: { content: "Logged in as user-1" },
+        },
+        {
+          call: {
+            input: {
+              goal: "log in",
+              params: { user: "<tool-call.data_1.user.id>" },
+            },
+          },
+        },
+      ]);
+      expect(verdict.details).toBe(
+        "Logged in with <secret.data_1.user.password>",
+      );
+    });
+
+    it("lets a value the later recording produces keep the earlier mask", () => {
+      const testData = recordTestData();
+      testData.finish(PASSED);
+
+      const recorder = createRecorder({ maskedValues: testData.maskedValues });
+      recorder.onToolUse({ id: "exec-1", tool: "Bash", input: {} });
+      recorder.onToolResult({ id: "exec-1", content: '{"id": "user-1"}' });
+      recorder.onToolUse({
+        id: "exec-2",
+        tool: "Bash",
+        input: { command: `open "user-1"` },
+      });
+      recorder.onToolResult({ id: "exec-2", content: "" });
+
+      const { steps } = recorder.finish(PASSED);
+
+      expect(steps[1]).toMatchObject({
+        call: { input: { command: `open "<tool-call.data_1.user.id>"` } },
+      });
+    });
+
+    it("passes the earlier values on to a recording after the later one", () => {
+      const testData = recordTestData();
+      testData.finish(PASSED);
+      const execution = createRecorder({ maskedValues: testData.maskedValues });
+      execution.onToolUse({ id: "exec-1", tool: "Bash", input: {} });
+      execution.onToolResult({ id: "exec-1", content: '{"order": "o-1"}' });
+      execution.finish(PASSED);
+
+      expect(execution.maskedValues.masks).toEqual([
+        "<tool-call.data_1.user.id>",
+        "<secret.data_1.user.password>",
+        "<tool-call.exec_1.order>",
+      ]);
+
+      const cleanup = createRecorder({ maskedValues: execution.maskedValues });
+      cleanup.onToolUse({
+        id: "cleanup-1",
+        tool: "Bash",
+        input: { command: `delete "user-1" "o-1"` },
+      });
+      cleanup.onToolResult({ id: "cleanup-1", content: "" });
+
+      expect(cleanup.finish(PASSED).steps[0]).toMatchObject({
+        call: {
+          input: {
+            command: `delete "<tool-call.data_1.user.id>" "<tool-call.exec_1.order>"`,
+          },
+        },
+      });
+    });
+
+    it("never serializes the values", () => {
+      const testData = recordTestData();
+      testData.finish(PASSED);
+
+      expect(JSON.stringify(testData.maskedValues)).toBe("{}");
+      expect(JSON.stringify({ values: testData.maskedValues })).not.toContain(
+        "s3cret",
+      );
+    });
+  });
 });

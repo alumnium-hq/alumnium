@@ -18,12 +18,12 @@ export namespace FileTestCache {
 }
 
 /**
- * Test cache storing each recording as `<xxh64(text)>.json`, in the `tests`
- * directory of the Alumnium cache.
+ * Test cache storing each recording as `<xxh64(text)>/<agent>.json`, in the
+ * `tests` directory of the Alumnium cache.
  */
 export class FileTestCache implements TestCache {
   #store: FileStore;
-  #staged = new Map<Recording.Id, Recording.Type>();
+  #staged = new Map<string, Recording.Type>(); // File name -> recording.
   #lookups: TestCache.Lookups = { hits: 0, misses: 0 };
 
   constructor(props: FileTestCache.Props = {}) {
@@ -46,33 +46,33 @@ export class FileTestCache implements TestCache {
   }
 
   async lookup(
-    text: string,
+    key: Recording.Key,
     options: TestCache.LookupOptions = {},
   ): Promise<Recording.Type | null> {
     const { version = Recording.DEFAULT_VERSION } = options;
-    const id = Recording.textToId(text);
-    const found = this.#staged.get(id) ?? (await this.#read(id));
+    const name = this.#fileName(key);
+    const found = this.#staged.get(name) ?? (await this.#read(name));
     if (found?.version === version) {
-      logger.debug(`Test cache hit: ${id}`);
+      logger.debug(`Test cache hit: ${name}`);
       this.#lookups.hits++;
       return structuredClone(found);
     }
 
     logger.debug(
       found
-        ? `Test cache miss: ${id} is recorded in version ${found.version}, not ${version}`
-        : `Test cache miss: ${id}`,
+        ? `Test cache miss: ${name} is recorded in version ${found.version}, not ${version}`
+        : `Test cache miss: ${name}`,
     );
     this.#lookups.misses++;
     return null;
   }
 
   async update(recording: Recording.Type): Promise<void> {
-    this.#staged.set(recording.id, structuredClone(recording));
+    this.#staged.set(this.#fileName(recording), structuredClone(recording));
   }
 
-  async touch(id: Recording.Id): Promise<void> {
-    await this.#store.touch(fileName(id));
+  async touch(key: Recording.Key): Promise<void> {
+    await this.#store.touch(this.#fileName(key));
   }
 
   async save(): Promise<void> {
@@ -82,37 +82,28 @@ export class FileTestCache implements TestCache {
     logger.debug(`Saving ${staged.length} test recordings...`);
 
     await Promise.all(
-      staged.map(([id, recording]) =>
-        this.#store.writeJson(fileName(id), recording),
-      ),
+      staged.map(([name, recording]) => this.#store.writeJson(name, recording)),
     );
 
     // Updates staged while writing stay staged.
-    for (const [id, recording] of staged)
-      if (this.#staged.get(id) === recording) this.#staged.delete(id);
+    for (const [name, recording] of staged)
+      if (this.#staged.get(name) === recording) this.#staged.delete(name);
   }
 
   async discard(): Promise<void> {
     this.#staged.clear();
   }
 
-  /**
-   * Reads a saved recording.
-   *
-   * NOTE: A file that fails to parse is treated as a miss rather than an error,
-   * so that a recording made by an incompatible version is recorded again and
-   * replaced instead of failing the test.
-   */
-  async #read(id: Recording.Id): Promise<Recording.Type | null> {
+  async #read(name: string): Promise<Recording.Type | null> {
     try {
-      return await this.#store.readJson(fileName(id), Recording.Schema);
+      return await this.#store.readJson(name, Recording.Schema);
     } catch (error) {
-      logger.warn(`Failed to read test recording ${id}: {error}`, { error });
+      logger.warn(`Failed to read test recording ${name}: {error}`, { error });
       return null;
     }
   }
-}
 
-function fileName(id: Recording.Id): string {
-  return `${id}.json`;
+  #fileName(key: Recording.Key): string {
+    return `${Recording.textToId(key.text)}/${key.agent}.json`;
+  }
 }

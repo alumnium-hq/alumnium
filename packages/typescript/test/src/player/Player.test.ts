@@ -368,6 +368,121 @@ describe("Player", () => {
     ]);
   });
 
+  describe("masked values of an earlier replay", () => {
+    const maskResponsePaths = { "data/createUser": ["user.password"] };
+
+    /** Records a test data session, then an execution session using its data. */
+    function recordSessions() {
+      const testData = new Recorder({
+        text: "Test",
+        agent: "claude-test-data",
+        maskResponsePaths,
+      });
+      testData.onToolUse({
+        id: "d0",
+        server: "data",
+        tool: "createUser",
+        input: {},
+      });
+      testData.onToolResult({
+        id: "d0",
+        content: text({ user: { id: "user-1", password: "pw-1" } }),
+      });
+
+      const execution = new Recorder({
+        text: "Test",
+        agent: "claude-execution",
+        maskResponsePaths,
+        maskedValues: testData.maskedValues,
+      });
+      execution.onToolUse({
+        id: "e0",
+        tool: "Bash",
+        input: { command: `login --user "user-1" --password pw-1` },
+      });
+      execution.onToolResult({ id: "e0", content: "{}" });
+
+      return {
+        testData: testData.finish(PASSED),
+        execution: execution.finish(PASSED),
+      };
+    }
+
+    const respond = freshRun((call) =>
+      call.tool === "createUser"
+        ? ok({ user: { id: "user-2", password: "pw-2" } })
+        : undefined,
+    );
+
+    it("substitutes the values the earlier replay produced", async () => {
+      const { testData, execution } = recordSessions();
+      const { executor, executed } = createExecutor(respond);
+      const player = new Player({ executor, maskResponsePaths });
+
+      const first = await player.play(testData);
+      if (first.status !== "replayed") throw new Error(first.error);
+      const second = await player.play(execution, {
+        maskedValues: first.maskedValues,
+      });
+
+      expect(second).toMatchObject({ status: "replayed" });
+      expect(executed.map(({ call }) => call)).toEqual([
+        { server: "data", tool: "createUser", input: {} },
+        {
+          tool: "Bash",
+          input: { command: `login --user "user-2" --password pw-2` },
+        },
+      ]);
+    });
+
+    it("diverges without them", async () => {
+      const { execution } = recordSessions();
+      const { executor } = createExecutor(respond);
+
+      const result = await new Player({ executor, maskResponsePaths }).play(
+        execution,
+      );
+
+      expect(result).toMatchObject({
+        status: "diverged",
+        error: expect.stringMatching(
+          /unresolved masks: <secret\.d0\.user\.password>/,
+        ),
+      });
+    });
+
+    it("lets a later recording mask with the values a replay produced", async () => {
+      const { testData } = recordSessions();
+      const { executor } = createExecutor(respond);
+
+      const replayed = await new Player({ executor, maskResponsePaths }).play(
+        testData,
+      );
+      if (replayed.status !== "replayed") throw new Error(replayed.error);
+
+      const recorder = new Recorder({
+        text: "Test",
+        agent: "test",
+        maskResponsePaths,
+        maskedValues: replayed.maskedValues,
+      });
+      recorder.onToolUse({
+        id: "e0",
+        tool: "Bash",
+        input: { command: `login --user "user-2" --password pw-2` },
+      });
+      recorder.onToolResult({ id: "e0", content: "{}" });
+
+      expect(recorder.finish(PASSED).steps[0]).toMatchObject({
+        call: {
+          input: {
+            command: `login --user "<tool-call.d0.user.id>" --password <secret.d0.user.password>`,
+          },
+        },
+      });
+    });
+  });
+
   describe("check", () => {
     const check = (result: "success" | "failure") =>
       record([

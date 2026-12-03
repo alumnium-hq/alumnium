@@ -1,5 +1,6 @@
 import { ALUMNIUM_CORE_VERSION, Telemetry } from "@alumnium/core/internal";
 import { alumniumMaskerProps } from "./masker/alumniumMaskerProps.ts";
+import type { MaskedValues } from "./masker/MaskedValues.ts";
 import { Masker } from "./masker/Masker.ts";
 import { Recording } from "./Recording.ts";
 import { RecordingLeakError } from "./RecordingLeakError.ts";
@@ -14,6 +15,8 @@ export namespace Recorder {
     version?: number | undefined;
     /** Name the host gave Alumnium's MCP server, `alumnium` by default. */
     alumniumServer?: string | undefined;
+    /** Values an earlier recording or replay of the test registered. */
+    maskedValues?: MaskedValues | undefined;
   }
 
   export interface ToolUse {
@@ -52,11 +55,25 @@ export class Recorder {
   #recording: Recording.Type | undefined;
 
   constructor(props: Recorder.Props) {
-    const { text, agent, version, alumniumServer, ...maskerProps } = props;
+    const {
+      text,
+      agent,
+      version,
+      alumniumServer,
+      maskedValues,
+      ...maskerProps
+    } = props;
     this.#version = version ?? Recording.DEFAULT_VERSION;
     this.#text = text;
     this.#agent = agent;
-    this.#masker = new Masker(alumniumMaskerProps(maskerProps, alumniumServer));
+    this.#masker = new Masker(
+      alumniumMaskerProps(maskerProps, alumniumServer),
+      maskedValues,
+    );
+  }
+
+  get maskedValues(): MaskedValues {
+    return this.#masker.maskedValues();
   }
 
   /**
