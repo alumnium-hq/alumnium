@@ -4,6 +4,7 @@ import {
   alumniumMaskerProps,
   DEFAULT_ALUMNIUM_SERVER,
 } from "../masker/alumniumMaskerProps.ts";
+import type { MaskedValues } from "../masker/MaskedValues.ts";
 import { Masker } from "../masker/Masker.ts";
 import { contentTexts, parseJson } from "../masker/maskerUtils.ts";
 import { Recording } from "../Recording.ts";
@@ -31,6 +32,10 @@ export namespace Player {
     skipTools?: string[] | undefined;
     checkConfirmations?: number | undefined;
     observer?: Observer | undefined;
+  }
+
+  export interface PlayOptions {
+    maskedValues?: MaskedValues | undefined;
   }
 
   export interface Observer {
@@ -85,6 +90,7 @@ export namespace Player {
     status: "replayed";
     verdict: Recording.Verdict;
     calls: PlayedCall[];
+    maskedValues: MaskedValues;
   }
 
   /**
@@ -130,10 +136,17 @@ export class Player {
    * Replays a recording, e.g. one `TestCache.lookup` found.
    *
    * @param recording - Recording to replay.
+   * @param options - Play options.
    * @returns Replay result.
    */
-  async play(recording: Recording.Type): Promise<Player.Result> {
-    const run = new PlayerRun(this.#options, new Masker(this.#maskerProps));
+  async play(
+    recording: Recording.Type,
+    options: Player.PlayOptions = {},
+  ): Promise<Player.Result> {
+    const run = new PlayerRun(
+      this.#options,
+      new Masker(this.#maskerProps, options.maskedValues),
+    );
     try {
       return await run.play(recording);
     } finally {
@@ -192,8 +205,12 @@ class PlayerRun {
     }
 
     logger.info(`Replayed all ${stepsCount} steps`);
-    const { verdict } = recording;
-    return { status: "replayed", verdict, calls: this.#calls };
+    return {
+      status: "replayed",
+      verdict: recording.verdict,
+      calls: this.#calls,
+      maskedValues: this.#masker.maskedValues(),
+    };
   }
 
   async stopDrivers() {

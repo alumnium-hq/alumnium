@@ -1,5 +1,6 @@
 import type { Recording } from "../Recording.ts";
 import { HostVarMasker } from "./HostVarMasker.ts";
+import { MaskedValues } from "./MaskedValues.ts";
 import { parseInput } from "./maskerUtils.ts";
 import { ToolCallMasker } from "./ToolCallMasker.ts";
 
@@ -67,10 +68,15 @@ export class Masker {
   #toolCalls: ToolCallMasker;
   #hostVars: HostVarMasker;
 
-  constructor(props: Masker.Props = {}) {
+  constructor(props: Masker.Props = {}, maskedValues?: MaskedValues) {
     const { hostVars, ...toolCallProps } = props;
     this.#toolCalls = new ToolCallMasker(toolCallProps);
     this.#hostVars = new HostVarMasker(hostVars);
+    if (maskedValues) this.#toolCalls.registerValues(maskedValues.entries());
+  }
+
+  maskedValues(): MaskedValues {
+    return new MaskedValues(this.#toolCalls.registeredValues());
   }
 
   /**

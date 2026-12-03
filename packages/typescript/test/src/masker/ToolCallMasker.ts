@@ -1,5 +1,6 @@
 import { Telemetry } from "@alumnium/core/internal";
 import type { Recording } from "../Recording.ts";
+import type { MaskedValues } from "./MaskedValues.ts";
 import {
   contentTexts,
   eachStringLeaf,
@@ -287,6 +288,32 @@ export class ToolCallMasker {
     });
 
     return registered;
+  }
+
+  /** Values registered so far, secrets included, in registration order. */
+  registeredValues(): MaskedValues.Entry[] {
+    return [...this.#valueByMask].map(([mask, value]) => ({
+      mask,
+      value,
+      secret: mask.startsWith(SecretMasker.PREFIX),
+    }));
+  }
+
+  /**
+   * Registers values another run registered. Call it before this run
+   * registers its own, so that a value both produced keeps the earlier mask.
+   */
+  registerValues(entries: MaskedValues.Entry[]) {
+    for (const { mask, value, secret } of entries) {
+      if (this.#valueByMask.has(mask)) {
+        logger.warn(`Tool call mask ${mask} is already registered, skipping`);
+        continue;
+      }
+
+      this.#valueByMask.set(mask, value);
+      if (!this.#maskByValue.has(value)) this.#maskByValue.set(value, mask);
+      if (secret) this.#secrets.registerSecret(mask, value);
+    }
   }
 
   #registers(toolKey: string | undefined, path: string[]): boolean {

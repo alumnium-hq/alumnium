@@ -19,19 +19,19 @@ export interface TestCache {
   readonly lookups: TestCache.Lookups;
 
   /**
-   * Looks up the recording of a test, staged or saved.
+   * Looks up the recording of a test by an agent, staged or saved.
    *
-   * @param text - Test text.
+   * @param key - Test text and agent.
    * @param options - Lookup options.
    * @returns Recording if found in the accepted version, `null` otherwise.
    */
   lookup(
-    text: string,
+    key: Recording.Key,
     options?: TestCache.LookupOptions,
   ): Promise<Recording.Type | null>;
 
   /**
-   * Stages a recording, replacing any other one of the same test.
+   * Stages a recording, replacing any other one of the same key.
    *
    * @param recording - Recording to stage.
    */
@@ -43,9 +43,9 @@ export interface TestCache {
    * the replay passed: a recording that keeps diverging should still expire.
    * Doesn't throw if there's no saved recording.
    *
-   * @param id - Recording id.
+   * @param key - Test text and agent.
    */
-  touch(id: Recording.Id): Promise<void>;
+  touch(key: Recording.Key): Promise<void>;
 
   /** Persists the staged recordings. */
   save(): Promise<void>;
