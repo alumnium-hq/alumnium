@@ -149,7 +149,18 @@ public final class PlaywrightDriver extends BaseDriver {
       autoswitchToNewTabAction(
           () -> {
             scrollElementIfNeeded(element);
-            element.click(new Locator.ClickOptions().setForce(true));
+            try {
+              element.click(new Locator.ClickOptions().setForce(true));
+            } catch (PlaywrightException e) {
+              // An element can have no size of its own while its content is on screen
+              // around it, as a map pin does. Playwright refuses to click it, so the
+              // click goes to its position.
+              var box = element.boundingBox();
+              if (box == null || (box.width > 0 && box.height > 0)) {
+                throw e;
+              }
+              page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
+            }
           });
     }
   }
@@ -235,6 +246,12 @@ public final class PlaywrightDriver extends BaseDriver {
   @Override
   public String screenshot() {
     byte[] data = page.screenshot(new Page.ScreenshotOptions().setFullPage(fullPageScreenshot));
+    return Base64.getEncoder().encodeToString(data);
+  }
+
+  @Override
+  public String elementScreenshot(int id) {
+    byte[] data = findElement(id).screenshot();
     return Base64.getEncoder().encodeToString(data);
   }
 
@@ -432,7 +449,7 @@ public final class PlaywrightDriver extends BaseDriver {
   }
 
   private void scrollElementIntoCenter(Locator element) {
-    element.evaluate("el => el.scrollIntoView({block: 'center'})");
+    element.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})");
   }
 
   private void initCDPSession() {

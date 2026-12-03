@@ -204,6 +204,9 @@ class SeleniumDriver(BaseDriver):
     def visit(self, url: str):
         self.driver.get(url)
 
+    def element_screenshot(self, id: int) -> str:
+        return self.find_element(id).screenshot_as_base64
+
     def scroll_to(self, id: int):
         element = self.find_element(id)
         self._scroll_element_into_center(element)
@@ -307,7 +310,7 @@ class SeleniumDriver(BaseDriver):
         logger.debug(f"Switched to previous tab: {self.driver.title} ({self.driver.current_url})")
 
     def _scroll_element_into_center(self, element: WebElement):
-        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", element)
 
     @retry(JavascriptException, tries=2, delay=0.1, backoff=2)  # type: ignore[reportArgumentType]
     def _wait_for_page_to_load(self):

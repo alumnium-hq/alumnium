@@ -37,6 +37,16 @@ export interface TestCache {
    */
   update(recording: Recording.Type): Promise<void>;
 
+  /**
+   * Marks a saved recording as used, so a cache that evicts recordings by
+   * disuse keeps it. Lookup leaves this to the caller, which knows whether
+   * the replay passed: a recording that keeps diverging should still expire.
+   * Doesn't throw if there's no saved recording.
+   *
+   * @param id - Recording id.
+   */
+  touch(id: Recording.Id): Promise<void>;
+
   /** Persists the staged recordings. */
   save(): Promise<void>;
 

@@ -129,7 +129,16 @@ class PlaywrightAsyncDriver(BaseDriver):
         else:
             async with self._autoswitch_to_new_tab():
                 await self._scroll_element_if_needed(element)
-                await element.click(force=True)
+                try:
+                    await element.click(force=True)
+                except Error:
+                    # An element can have no size of its own while its content is on screen
+                    # around it, as a map pin does. Playwright refuses to click it, so the
+                    # click goes to its position.
+                    box = await element.bounding_box()
+                    if not box or (box["width"] > 0 and box["height"] > 0):
+                        raise
+                    await self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
     def drag_slider(self, id: int, value: float):
         self._run_async(self._drag_slider(id, value))
@@ -217,6 +226,13 @@ class PlaywrightAsyncDriver(BaseDriver):
     async def _screenshot(self) -> str:
         screenshot_bytes = await self.page.screenshot(full_page=self.full_page_screenshot)
         return b64encode(screenshot_bytes).decode()
+
+    def element_screenshot(self, id: int) -> str:
+        return self._run_async(self._element_screenshot(id))
+
+    async def _element_screenshot(self, id: int) -> str:
+        element = await self._find_element(id)
+        return b64encode(await element.screenshot()).decode()
 
     def scroll_to(self, id: int):
         self._run_async(self._scroll_to(id))
@@ -385,7 +401,7 @@ class PlaywrightAsyncDriver(BaseDriver):
             await self._scroll_element_into_center(element)
 
     async def _scroll_element_into_center(self, element: Locator):
-        await element.evaluate("el => el.scrollIntoView({block: 'center'})")
+        await element.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
 
     async def _wait_for_page_to_load(self):
         if self.client is None:

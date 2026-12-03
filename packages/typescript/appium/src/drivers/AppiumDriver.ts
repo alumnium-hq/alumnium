@@ -157,6 +157,18 @@ export class AppiumDriver extends BaseDriver<WebdriverIO.Element> {
     throw new Error("Zooming is not supported for this driver");
   }
 
+  @span("driver.set_geolocation", BaseDriver.spanAttrs)
+  async setGeolocation(latitude: number, longitude: number): Promise<void> {
+    if (this.platform === "ios") {
+      await this.driver.execute("mobile: setSimulatedLocation", {
+        latitude,
+        longitude,
+      });
+    } else {
+      await this.driver.setGeoLocation({ latitude, longitude, altitude: 0 });
+    }
+  }
+
   @span("driver.quit", BaseDriver.spanAttrs)
   async quit(): Promise<void> {
     // WebdriverIO handles session termination automatically.
@@ -166,6 +178,13 @@ export class AppiumDriver extends BaseDriver<WebdriverIO.Element> {
   @span("driver.screenshot", BaseDriver.spanAttrs)
   async screenshot(): Promise<string> {
     return this.driver.takeScreenshot();
+  }
+
+  @span("driver.element_screenshot", BaseDriver.spanAttrs)
+  override async elementScreenshot(id: number): Promise<string> {
+    await this.ensureNativeAppContext();
+    const element = await this.findElement(id);
+    return this.driver.takeElementScreenshot(element.elementId);
   }
 
   @span("driver.title", BaseDriver.spanAttrs)

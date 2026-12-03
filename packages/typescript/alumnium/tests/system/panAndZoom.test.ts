@@ -44,4 +44,16 @@ describe("Pan And Zoom", () => {
     await al.do("zoom out the map");
     expect(await number(al, "zoom level of the map")).toBe(9);
   });
+
+  it("clicks a map pin that has no size of its own", async ({
+    expect,
+    setup,
+  }) => {
+    const { al, $ } = await setup();
+
+    await $.navigate("pannable_map.html");
+    await al.check("selected pin is none");
+    await al.do("click the $120 pin on the map");
+    expect(await al.get("selected pin")).toContain("120");
+  });
 });

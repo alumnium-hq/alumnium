@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import org.openqa.selenium.HasCapabilities;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.OutputType;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.Actions;
@@ -194,6 +195,11 @@ public abstract non-sealed class SeleniumDriver extends BaseDriver {
   }
 
   @Override
+  public String elementScreenshot(int id) {
+    return findElement(id).getScreenshotAs(OutputType.BASE64);
+  }
+
+  @Override
   public void scrollTo(int id) {
     scrollElementIntoCenter(findElement(id));
   }
@@ -341,7 +347,8 @@ public abstract non-sealed class SeleniumDriver extends BaseDriver {
 
   protected void scrollElementIntoCenter(WebElement element) {
     ((JavascriptExecutor) driver)
-        .executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
+        .executeScript(
+            "arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", element);
   }
 
   protected void waitForPageToLoad() {

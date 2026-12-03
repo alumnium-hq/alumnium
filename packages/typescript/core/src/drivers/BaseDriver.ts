@@ -65,9 +65,13 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract dragSlider(id: number, value: number): void | Promise<void>;
   abstract dragAndDrop(fromId: number, toId: number): Promise<void>;
   abstract pressKey(key: Keys.Key): Promise<void>;
+  abstract setGeolocation(latitude: number, longitude: number): Promise<void>;
   abstract quit(): Promise<void>;
   abstract back(): Promise<void>;
   abstract screenshot(): Promise<string>;
+  elementScreenshot(_id: number): Promise<string> {
+    return this.screenshot();
+  }
   abstract title(): string | Promise<string>;
   abstract type(id: number, text: string): Promise<void>;
   abstract url(): string | Promise<string>;

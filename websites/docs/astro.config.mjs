@@ -77,7 +77,8 @@ export default defineConfig({
         {
           tag: "script",
           attrs: {
-            src: "https://scripts.simpleanalyticscdn.com/latest.js",
+            src: "https://gc.zgo.at/count.js",
+            "data-goatcounter": "https://alumnium.goatcounter.com/count",
             async: true,
           },
         },

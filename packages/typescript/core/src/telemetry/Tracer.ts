@@ -215,11 +215,19 @@ export namespace Tracer {
       Attrs: SpansDriverAttrs;
     };
 
+    "driver.set_geolocation": {
+      Attrs: SpansDriverAttrs;
+    };
+
     "driver.quit": {
       Attrs: SpansDriverAttrs;
     };
 
     "driver.screenshot": {
+      Attrs: SpansDriverAttrs;
+    };
+
+    "driver.element_screenshot": {
       Attrs: SpansDriverAttrs;
     };
 

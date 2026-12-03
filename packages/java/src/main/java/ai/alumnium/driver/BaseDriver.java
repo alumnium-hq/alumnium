@@ -55,6 +55,10 @@ public abstract sealed class BaseDriver permits SeleniumDriver, PlaywrightDriver
 
   public abstract String screenshot();
 
+  public String elementScreenshot(int id) {
+    return screenshot();
+  }
+
   public abstract void scrollTo(int id);
 
   public abstract void scrollInDirection(int id, ScrollDirection direction);

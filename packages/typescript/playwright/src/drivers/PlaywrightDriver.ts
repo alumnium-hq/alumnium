@@ -75,6 +75,7 @@ interface HTMLElement {
   value: string;
   scrollIntoView: (options: {
     block: "start" | "center" | "end" | "nearest";
+    behavior?: "auto" | "instant" | "smooth";
   }) => void;
 }
 
@@ -351,7 +352,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
-        await element.click({ force: true });
+        try {
+          await element.click({ force: true });
+        } catch (error) {
+          // An element can have no size of its own while its content is on
+          // screen around it, as a map pin does. Playwright refuses to click
+          // it, so the click goes to its position.
+          const box = await element.boundingBox();
+          if (!box || (box.width > 0 && box.height > 0)) throw error;
+          await this.page.mouse.click(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+        }
       });
     }
   }
@@ -435,6 +448,11 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     };
 
     await this.synchronizeState(() => this.page.keyboard.press(keyMap[key]));
+  }
+
+  @span("driver.set_geolocation", BaseDriver.spanAttrs)
+  async setGeolocation(latitude: number, longitude: number): Promise<void> {
+    await this.page.context().setGeolocation({ latitude, longitude });
   }
 
   @span("driver.quit", BaseDriver.spanAttrs)
@@ -567,6 +585,13 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     });
   }
 
+  @span("driver.element_screenshot", BaseDriver.spanAttrs)
+  override async elementScreenshot(id: number): Promise<string> {
+    const element = await this.findElement(id);
+    const buffer = await element.screenshot();
+    return buffer.toString("base64");
+  }
+
   @span("driver.title", BaseDriver.spanAttrs)
   async title(): Promise<string> {
     return retry(RETRY_OPTIONS, () => this.page.title());
@@ -658,7 +683,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
 
   async #scrollElementIntoCenter(element: Locator): Promise<void> {
     await element.evaluate((el: HTMLElement) => {
-      el.scrollIntoView({ block: "center" });
+      el.scrollIntoView({ block: "center", behavior: "instant" });
     });
   }
 
