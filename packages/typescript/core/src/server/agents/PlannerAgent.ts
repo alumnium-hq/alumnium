@@ -8,6 +8,7 @@ import { pythonicFormat } from "../../pythonic/pythonicFormat.ts";
 import { Telemetry } from "../../telemetry/Telemetry.ts";
 import { NavigateToUrlTool } from "../../tools/NavigateToUrlTool.ts";
 import { PanInDirectionTool } from "../../tools/PanInDirectionTool.ts";
+import { PanToLocationTool } from "../../tools/PanToLocationTool.ts";
 import { SwitchToNextTabTool } from "../../tools/SwitchToNextTabTool.ts";
 import { SwitchToPreviousTabTool } from "../../tools/SwitchToPreviousTabTool.ts";
 import { UploadTool } from "../../tools/UploadTool.ts";
@@ -98,6 +99,20 @@ I keep the words of the goal for the direction.
 Actions: ['pan in direction region "Map": "pan the map to the right"']
 `.trim();
 
+  static readonly #PAN_TO_LOCATION_EXAMPLE = `
+Example:
+Input:
+Given the following XML accessibility tree:
+\`\`\`xml
+<region name="Map" roledescription="map" />
+\`\`\`
+Outline the actions needed to achieve the following goal: pan the map to Amsterdam
+Output:
+Explanation: In order to bring a place to the center of the map, I am going to use the pan to location action on the map region.
+I name the place, so that its latitude and longitude can be filled in.
+Actions: ['pan to location region "Map": "Amsterdam"']
+`.trim();
+
   static readonly #ZOOM_EXAMPLE = `
 Example:
 Input:
@@ -138,6 +153,10 @@ Actions: ['zoom region "Map": "zoom out"', 'zoom region "Map": "zoom out"']
 
     if (toolNames.includes(PanInDirectionTool.name)) {
       this.baseExamples += `\n\n${PlannerAgent.#PAN_IN_DIRECTION_EXAMPLE}`;
+    }
+
+    if (toolNames.includes(PanToLocationTool.name)) {
+      this.baseExamples += `\n\n${PlannerAgent.#PAN_TO_LOCATION_EXAMPLE}`;
     }
 
     if (toolNames.includes(ZoomTool.name)) {

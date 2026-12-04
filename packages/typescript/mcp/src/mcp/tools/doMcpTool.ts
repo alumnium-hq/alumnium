@@ -8,6 +8,7 @@ import {
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToLocationTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -34,6 +35,7 @@ const MCPS_DO_TOOLS = [
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToLocationTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -72,7 +74,8 @@ export const doMcpTool = McpTool.define("do", {
     "Set vision=true to use a screenshot alongside the accessibility tree when controls are distinguishable by appearance. " +
     "IMPORTANT: Each call operates on the CURRENT PAGE state only. For multi-page workflows, issue separate calls (e.g., first 'navigate to URL', then 'search for X' as a separate call after page loads). " +
     "On web pages, Alumnium can interact with elements outside the viewport. On native apps, use scroll in direction to reveal controls missing from the current accessibility tree. " +
-    "To move or zoom a map on a web page, use pan in direction and zoom: scrolling a map zooms it. " +
+    "To move or zoom a map on a web page, use pan in direction, pan to location and zoom: scrolling a map zooms it. To get to a place on a map, ask to pan the map to it by name, then to zoom in. To zoom on a pin, ask to zoom on that pin. " +
+    "When the page has a map, the result has `map`: its center and zoom level when the map publishes them, the pins in view, and the pins out of view with the pans that center each. A pin out of view can't be clicked: pan to it first. " +
     McpParams.DESCRIPTION,
 
   inputSchema: z.object({
@@ -117,7 +120,7 @@ export const doMcpTool = McpTool.define("do", {
     McpParams.validate(goal, params, "goal");
 
     const al = McpState.getDriverAlumni(id);
-    const { steps, explanation, changes } = await al.do(goal, {
+    const { steps, explanation, changes, map } = await al.do(goal, {
       vision,
       params,
       cache,
@@ -135,6 +138,7 @@ export const doMcpTool = McpTool.define("do", {
     const response = Object.assign(
       { explanation, performed_steps: performedSteps },
       changes ? { changes } : {},
+      map ? { map } : {},
     );
 
     return [{ type: "text", text: JSON.stringify(response, null, 2) }];

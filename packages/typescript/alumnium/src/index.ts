@@ -33,6 +33,7 @@ export {
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToLocationTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,

@@ -17,6 +17,8 @@ import {
   Env,
   HoverTool,
   type Keys,
+  type MapState,
+  Maps,
   PanInDirectionTool,
   PressKeyTool,
   retry,
@@ -352,6 +354,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
+        await this.#ensureNotClipped(element, id);
         try {
           await element.click({ force: true });
         } catch (error) {
@@ -366,6 +369,22 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
           );
         }
       });
+    }
+  }
+
+  /**
+   * Fails when the element is cut off by a container that hides what is
+   * outside it, as a map does with the pins it has panned away from. A click
+   * there lands on something else, so it is not attempted.
+   */
+  async #ensureNotClipped(element: Locator, id: number): Promise<void> {
+    const side = (await element.evaluate(Maps.CLIPPED_SIDE_EXPRESSION)) as
+      | string
+      | null;
+    if (side) {
+      throw new Error(
+        `Element ${id} can't be clicked: it is out of view, ${side} of the visible part of its container. Pan or scroll the container ${side} to bring the element into view first.`,
+      );
     }
   }
 
@@ -516,8 +535,55 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     direction: PanInDirectionTool.Direction,
   ): Promise<void> {
     const { start, end } = scrollPoints(await this.#visibleBox(id), direction);
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
+    await this.#drag(start, end);
+  }
+
+  @span("driver.pan_to_location", BaseDriver.spanAttrs)
+  @stateful
+  override async panToLocation(
+    id: number,
+    location: MapState.Location,
+  ): Promise<void> {
+    await this.#visibleBox(id);
+    await Maps.panTo(
+      {
+        state: () => this.mapState(id),
+        drag: (from, to) => this.#drag(from, to),
+      },
+      location,
+    );
+  }
+
+  @span("driver.map_state", BaseDriver.spanAttrs)
+  override async mapState(id?: number): Promise<MapState | null> {
+    const script = Maps.STATE_EXPRESSION;
+    try {
+      if (id === undefined) {
+        return await this.page.evaluate<MapState | null>(`${script}(null)`);
+      }
+      const element = await this.findElement(id);
+      const handle = (await element.evaluateHandle(script)) as JSHandle<
+        (target: unknown) => MapState | null
+      >;
+      return await element
+        .evaluate((target, mapState) => mapState(target), handle)
+        .finally(() => handle.dispose());
+    } catch (error) {
+      // The state is only a report: a page that is navigating has none.
+      if (id !== undefined) throw error;
+      logger.debug(`No map state: ${String(error)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Drag like a user: maps ignore a press and release without moves between,
+   * and fling when released while the pointer is still moving.
+   */
+  async #drag(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): Promise<void> {
     await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
     try {
@@ -533,11 +599,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
 
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void> {
     const box = await this.#visibleBox(id);
+    const point = target
+      ? await this.#zoomPoint(id, box, target)
+      : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
-    // even when they leave the plain wheel to the page.
-    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // even when they leave the plain wheel to the page. They zoom around the
+    // pointer, so what is under it stays in place.
+    await this.page.mouse.move(point.x, point.y);
     await this.page.evaluate(ZoomTool.WHEEL_PROBE);
     await this.page.keyboard.down("Control");
     try {
@@ -552,6 +626,58 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
       await this.page.keyboard.up("Control");
     }
     await this.page.waitForTimeout(ZoomTool.SETTLE_DELAY);
+  }
+
+  /** Where to hold the pointer to zoom on the target, which must be in view. */
+  async #zoomPoint(
+    id: number,
+    box: MapState["box"],
+    target: ZoomTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    const state: MapState = {
+      ...((await this.mapState(id)) ?? { pins: [], center: null, zoom: null }),
+      box,
+    };
+    let point: { x: number; y: number } | null;
+    const pin = "id" in target ? await this.findElement(target.id) : null;
+    if (pin) {
+      const rect = await pin.boundingBox();
+      if (!rect) throw new Error("The zoom target is not visible");
+      point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    } else {
+      point = Maps.pointOf(state, target as MapState.Location);
+      if (!point) {
+        throw new Error(
+          "This map doesn't tell where its center is, so it can't be zoomed on a location. Zoom on its center or on a pin instead.",
+        );
+      }
+    }
+    if (!Maps.inView(state, point)) {
+      throw new Error(
+        `The zoom target is out of view. Pan the map to it first: ${Maps.pansTo(state, point)}.`,
+      );
+    }
+    const script = (await this.page.evaluateHandle(
+      Maps.CONTROL_AT_EXPRESSION,
+    )) as JSHandle<(target: unknown, x: number, y: number) => string | null>;
+    const { x, y } = point;
+    const control = await (
+      pin
+        ? pin.evaluate(
+            (element, [controlAt, left, top]) => controlAt(element, left, top),
+            [script, x, y] as const,
+          )
+        : script.evaluate(
+            (controlAt, [left, top]) => controlAt(null, left, top),
+            [x, y] as const,
+          )
+    ).finally(() => script.dispose());
+    if (control) {
+      throw new Error(
+        `The zoom target is under the "${control}" control of the page, where the map doesn't zoom. Pan the map to move the target away from it first.`,
+      );
+    }
+    return point;
   }
 
   /** The part of the element that is on screen, in page viewport coordinates. */
