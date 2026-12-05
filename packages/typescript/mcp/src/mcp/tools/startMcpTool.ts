@@ -13,6 +13,7 @@ import {
   NavigateToUrlTool,
   NavigationPolicy,
   PanInDirectionTool,
+  PanToLocationTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
   ScrollTool,
@@ -335,7 +336,7 @@ export const startMcpTool = McpTool.define("start", {
                   // Only the browser drivers can pan and zoom a map by gesture.
                   ...(platform === "ios" || platform === "android"
                     ? []
-                    : [PanInDirectionTool, ZoomTool]),
+                    : [PanInDirectionTool, PanToLocationTool, ZoomTool]),
                 ],
           planner,
           disabledTools,

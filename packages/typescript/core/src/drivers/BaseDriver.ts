@@ -13,6 +13,7 @@ import { TreeDevDrillStore } from "../tree/dev/TreeDevDrillStore.ts";
 import { Downloads } from "./Downloads.ts";
 import type { Driver } from "./Driver.ts";
 import type { Keys } from "./keys.ts";
+import type { MapState } from "./MapState.ts";
 
 const { tracer, logger } = Telemetry.get(import.meta.url);
 
@@ -87,7 +88,19 @@ export abstract class BaseDriver<TElement = unknown> {
     id: number,
     direction: PanInDirectionTool.Direction,
   ): Promise<void>;
-  abstract zoom(id: number, direction: ZoomTool.Direction): Promise<void>;
+  abstract zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void>;
+  /** Drags a map until the location is at its center. Only browsers can. */
+  panToLocation(_id: number, _location: MapState.Location): Promise<void> {
+    throw new Error("Panning a map to a location is not supported here");
+  }
+  /** What the map on screen shows, or null when there is none to describe. */
+  mapState(_id?: number): Promise<MapState | null> {
+    return Promise.resolve(null);
+  }
   abstract executeScript(script: string): Promise<void>;
   abstract switchToNextTab(): Promise<void>;
   abstract switchToPreviousTab(): Promise<void>;

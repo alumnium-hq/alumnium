@@ -12,6 +12,7 @@ import {
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToLocationTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -37,6 +38,7 @@ const ACTOR_TOOLS = [
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToLocationTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -54,6 +56,7 @@ const ELEMENT_PARAMETERS: Record<string, string> = {
   id: "element_id",
   from_id: "from_element_id",
   to_id: "to_element_id",
+  target_id: "target_element_id",
 };
 
 export const directMcpTools = ACTOR_TOOLS.map((Tool) => {

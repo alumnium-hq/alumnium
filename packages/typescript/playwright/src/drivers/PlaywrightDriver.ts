@@ -17,6 +17,8 @@ import {
   Env,
   HoverTool,
   type Keys,
+  type MapState,
+  Maps,
   PanInDirectionTool,
   PressKeyTool,
   retry,
@@ -352,6 +354,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
+        await this.#ensureNotClipped(element, id);
         try {
           await element.click({ force: true });
         } catch (error) {
@@ -366,6 +369,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
           );
         }
       });
+    }
+  }
+
+  /** A click on an element that its container cuts off lands on something else. */
+  async #ensureNotClipped(element: Locator, id: number): Promise<void> {
+    const side = await this.#call<string | null>(
+      Maps.CLIPPED_SIDE_EXPRESSION,
+      element,
+    );
+    if (side) {
+      throw new Error(
+        `Element ${id} can't be clicked: it is out of view, ${side} of the visible part of its container. Pan or scroll the container ${side} to bring the element into view first.`,
+      );
     }
   }
 
@@ -516,8 +532,65 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     direction: PanInDirectionTool.Direction,
   ): Promise<void> {
     const { start, end } = scrollPoints(await this.#visibleBox(id), direction);
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
+    await this.#drag(start, end);
+  }
+
+  @span("driver.pan_to_location", BaseDriver.spanAttrs)
+  @stateful
+  override async panToLocation(
+    id: number,
+    location: MapState.Location,
+  ): Promise<void> {
+    await this.#visibleBox(id);
+    await Maps.panTo(
+      {
+        state: () => this.mapState(id),
+        drag: (from, to) => this.#drag(from, to),
+      },
+      location,
+    );
+  }
+
+  override async mapState(id?: number): Promise<MapState | null> {
+    const script = Maps.STATE_EXPRESSION;
+    if (id !== undefined) {
+      return this.#call(script, await this.findElement(id));
+    }
+    // Only a report: a page that is navigating has none.
+    return this.#call<MapState | null>(script, null).catch(() => null);
+  }
+
+  /** Calls a page script, given as a function expression, on an element. */
+  async #call<T>(
+    script: string,
+    element: Locator | null,
+    ...args: unknown[]
+  ): Promise<T> {
+    const handle = (await (element
+      ? element.evaluateHandle(script)
+      : this.page.evaluateHandle(script))) as JSHandle<
+      (...args: unknown[]) => T
+    >;
+    try {
+      return element
+        ? await element.evaluate((target, [fn, rest]) => fn(target, ...rest), [
+            handle,
+            args,
+          ] as const)
+        : await handle.evaluate((fn, rest) => fn(null, ...rest), args);
+    } finally {
+      await handle.dispose();
+    }
+  }
+
+  /**
+   * Drag like a user: maps ignore a press and release without moves between,
+   * and fling when released while the pointer is still moving.
+   */
+  async #drag(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): Promise<void> {
     await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
     try {
@@ -533,11 +606,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
 
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void> {
     const box = await this.#visibleBox(id);
+    const point = target
+      ? await this.#zoomPoint(id, box, target)
+      : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
-    // even when they leave the plain wheel to the page.
-    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // even when they leave the plain wheel to the page. They zoom around the
+    // pointer, so what is under it stays in place.
+    await this.page.mouse.move(point.x, point.y);
     await this.page.evaluate(ZoomTool.WHEEL_PROBE);
     await this.page.keyboard.down("Control");
     try {
@@ -552,6 +633,52 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
       await this.page.keyboard.up("Control");
     }
     await this.page.waitForTimeout(ZoomTool.SETTLE_DELAY);
+  }
+
+  /** Where to hold the pointer to zoom on the target, which must be in view. */
+  async #zoomPoint(
+    id: number,
+    box: MapState["box"],
+    target: ZoomTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    const state: MapState = {
+      pins: [],
+      center: null,
+      zoom: null,
+      ...(await this.mapState(id)),
+      box,
+    };
+    let point: { x: number; y: number } | null;
+    const pin = "id" in target ? await this.findElement(target.id) : null;
+    if (pin) {
+      const rect = await pin.boundingBox();
+      if (!rect) throw new Error("The zoom target is not visible");
+      point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    } else {
+      point = Maps.pointOf(state, target as MapState.Location);
+      if (!point) {
+        throw new Error(
+          "This map doesn't tell where its center is, so it can't be zoomed on a location. Zoom on its center or on a pin instead.",
+        );
+      }
+    }
+    if (!Maps.inView(state, point)) {
+      throw new Error(
+        `The zoom target is out of view. Pan the map to it first: ${Maps.pansTo(state, point)}.`,
+      );
+    }
+    const control = await this.#call<string | null>(
+      Maps.CONTROL_AT_EXPRESSION,
+      pin,
+      point.x,
+      point.y,
+    );
+    if (control) {
+      throw new Error(
+        `The zoom target is under the "${control}" control of the page, where the map doesn't zoom. Pan the map to move the target away from it first.`,
+      );
+    }
+    return point;
   }
 
   /** The part of the element that is on screen, in page viewport coordinates. */

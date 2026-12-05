@@ -4,6 +4,7 @@ import { HttpClient } from "../clients/HttpClient.ts";
 import { NativeClient } from "../clients/NativeClient.ts";
 import type { Data } from "../clients/typecasting.ts";
 import type { BaseDriver } from "../drivers/BaseDriver.ts";
+import { Maps } from "../drivers/MapState.ts";
 import { Env } from "../Env.ts";
 import { LlmUsageStats } from "../llm/llmSchema.ts";
 import { Model } from "../Model.ts";
@@ -217,10 +218,14 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         changes = `${downloads} ${analysis}`.trim();
       }
 
+      const map =
+        executedSteps.length > 0 ? await this.driver.mapState() : null;
+
       return {
         explanation: finalExplanation,
         steps: executedSteps,
         changes,
+        ...(map && { map: Maps.view(map) }),
       };
     });
   }
