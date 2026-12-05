@@ -211,10 +211,6 @@ export namespace Tracer {
       Attrs: SpansDriverAttrs;
     };
 
-    "driver.map_state": {
-      Attrs: SpansDriverAttrs;
-    };
-
     "driver.pan_in_direction": {
       Attrs: SpansDriverAttrs;
     };

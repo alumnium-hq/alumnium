@@ -99,12 +99,7 @@ export const directMcpTools = ACTOR_TOOLS.map((Tool) => {
       );
 
       let call = { name: Tool.name, args };
-      if (
-        "id" in args ||
-        "from_id" in args ||
-        "to_id" in args ||
-        "target_id" in args
-      ) {
+      if ("id" in args || "from_id" in args || "to_id" in args) {
         if (!state.tree)
           throw new Error(
             "Call fetch_accessibility_tree before using element IDs",

@@ -372,15 +372,12 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     }
   }
 
-  /**
-   * Fails when the element is cut off by a container that hides what is
-   * outside it, as a map does with the pins it has panned away from. A click
-   * there lands on something else, so it is not attempted.
-   */
+  /** A click on an element that its container cuts off lands on something else. */
   async #ensureNotClipped(element: Locator, id: number): Promise<void> {
-    const side = (await element.evaluate(Maps.CLIPPED_SIDE_EXPRESSION)) as
-      | string
-      | null;
+    const side = await this.#call<string | null>(
+      Maps.CLIPPED_SIDE_EXPRESSION,
+      element,
+    );
     if (side) {
       throw new Error(
         `Element ${id} can't be clicked: it is out of view, ${side} of the visible part of its container. Pan or scroll the container ${side} to bring the element into view first.`,
@@ -554,25 +551,35 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     );
   }
 
-  @span("driver.map_state", BaseDriver.spanAttrs)
   override async mapState(id?: number): Promise<MapState | null> {
     const script = Maps.STATE_EXPRESSION;
+    if (id !== undefined) {
+      return this.#call(script, await this.findElement(id));
+    }
+    // Only a report: a page that is navigating has none.
+    return this.#call<MapState | null>(script, null).catch(() => null);
+  }
+
+  /** Calls a page script, given as a function expression, on an element. */
+  async #call<T>(
+    script: string,
+    element: Locator | null,
+    ...args: unknown[]
+  ): Promise<T> {
+    const handle = (await (element
+      ? element.evaluateHandle(script)
+      : this.page.evaluateHandle(script))) as JSHandle<
+      (...args: unknown[]) => T
+    >;
     try {
-      if (id === undefined) {
-        return await this.page.evaluate<MapState | null>(`${script}(null)`);
-      }
-      const element = await this.findElement(id);
-      const handle = (await element.evaluateHandle(script)) as JSHandle<
-        (target: unknown) => MapState | null
-      >;
-      return await element
-        .evaluate((target, mapState) => mapState(target), handle)
-        .finally(() => handle.dispose());
-    } catch (error) {
-      // The state is only a report: a page that is navigating has none.
-      if (id !== undefined) throw error;
-      logger.debug(`No map state: ${String(error)}`);
-      return null;
+      return element
+        ? await element.evaluate((target, [fn, rest]) => fn(target, ...rest), [
+            handle,
+            args,
+          ] as const)
+        : await handle.evaluate((fn, rest) => fn(null, ...rest), args);
+    } finally {
+      await handle.dispose();
     }
   }
 
@@ -635,7 +642,10 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     target: ZoomTool.Target,
   ): Promise<{ x: number; y: number }> {
     const state: MapState = {
-      ...((await this.mapState(id)) ?? { pins: [], center: null, zoom: null }),
+      pins: [],
+      center: null,
+      zoom: null,
+      ...(await this.mapState(id)),
       box,
     };
     let point: { x: number; y: number } | null;
@@ -657,21 +667,12 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
         `The zoom target is out of view. Pan the map to it first: ${Maps.pansTo(state, point)}.`,
       );
     }
-    const script = (await this.page.evaluateHandle(
+    const control = await this.#call<string | null>(
       Maps.CONTROL_AT_EXPRESSION,
-    )) as JSHandle<(target: unknown, x: number, y: number) => string | null>;
-    const { x, y } = point;
-    const control = await (
-      pin
-        ? pin.evaluate(
-            (element, [controlAt, left, top]) => controlAt(element, left, top),
-            [script, x, y] as const,
-          )
-        : script.evaluate(
-            (controlAt, [left, top]) => controlAt(null, left, top),
-            [x, y] as const,
-          )
-    ).finally(() => script.dispose());
+      pin,
+      point.x,
+      point.y,
+    );
     if (control) {
       throw new Error(
         `The zoom target is under the "${control}" control of the page, where the map doesn't zoom. Pan the map to move the target away from it first.`,

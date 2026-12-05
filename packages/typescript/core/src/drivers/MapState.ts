@@ -20,13 +20,12 @@ export interface MapState {
 export interface MapView {
   center?: MapState.Location;
   zoom?: number;
-  /** Names of the pins that can be seen and clicked. */
   pins_in_view: string[];
-  /** Pins that the page has but the map doesn't show, with the pans that center them. */
+  /** Pins the map has panned away from, with the pans that center them. */
   pins_out_of_view: { name: string; pan: string }[];
 }
 
-/** How a driver reads and drags a map. Maps only follow real pointer events. */
+/** How a driver reads and drags a map. */
 export interface MapActions {
   state(): Promise<MapState | null>;
   drag(from: Point, to: Point): Promise<void>;
@@ -39,9 +38,9 @@ export namespace MapState {
   }
 }
 
-/** Side of a map tile at zoom level 0, the same in all web maps. */
+/** Side of the world at zoom level 0, in pixels. */
 const TILE = 256;
-/** A location this close to the center counts as centered. */
+/** Distance from the center, in pixels, that counts as centered. */
 const TOLERANCE = 4;
 /** Part of the map's size that one drag covers at most. */
 const DRAG = 0.4;
@@ -51,18 +50,11 @@ function clamp(value: number, limit: number): number {
   return Math.max(-limit, Math.min(limit, value));
 }
 
-/** Reads what a map shows, and works out where its places are on screen. */
 export class Maps {
-  /** `scripts/mapState.js` as a function expression and as a WebDriver script. */
+  /** Page scripts as function expressions. */
   static readonly STATE_EXPRESSION = `(${mapStateScriptSource})`;
-  static readonly STATE_SCRIPT = `return (${mapStateScriptSource})(arguments[0]);`;
-  /** `scripts/clippedSide.js` as a function expression. */
   static readonly CLIPPED_SIDE_EXPRESSION = `(${clippedSideScriptSource})`;
-  /**
-   * Function expression that names the button or link drawn over a point,
-   * unless it is the target itself. Maps don't zoom while the pointer is over
-   * their controls.
-   */
+  /** Names the control over a point, other than the target: maps don't zoom under one. */
   static readonly CONTROL_AT_EXPRESSION = `((target, x, y) => {
     const hit = document.elementFromPoint(x, y);
     const control = hit && hit.closest("button, a[href], input, select, textarea");
@@ -88,10 +80,7 @@ export class Maps {
     );
   }
 
-  /**
-   * Where a location is on screen, by the Web Mercator projection that web
-   * maps share. Null when the map doesn't publish its center and zoom level.
-   */
+  /** Where a location is on screen by Web Mercator, or null if the center is unknown. */
   static pointOf(state: MapState, location: MapState.Location): Point | null {
     if (!state.center || state.zoom === null) return null;
     const world = TILE * 2 ** state.zoom;
@@ -114,10 +103,7 @@ export class Maps {
     };
   }
 
-  /**
-   * The pans that bring a point to the center of the map, as PanInDirectionTool
-   * counts them: each pan moves the view by half of its size.
-   */
+  /** The PanInDirectionTool pans, of half the view each, that center a point. */
   static pansTo(state: MapState, point: Point): string {
     const center = Maps.centerOf(state);
     const across = (point.x - center.x) / (state.box.width / 2);
@@ -146,10 +132,7 @@ export class Maps {
     };
   }
 
-  /**
-   * Drags the map until the location is at its center. Each drag is planned
-   * from where the map is by then, so drags the map cuts short don't add up.
-   */
+  /** Drags the map until the location is centered, planning each drag anew. */
   static async panTo(
     actions: MapActions,
     location: MapState.Location,

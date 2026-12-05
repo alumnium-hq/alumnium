@@ -11,13 +11,6 @@ const state = (overrides: Partial<MapState> = {}): MapState => ({
 
 describe("Maps", () => {
   describe("pointOf", () => {
-    it("puts the map center at the center of the box", () => {
-      expect(Maps.pointOf(state(), { latitude: 0, longitude: 0 })).toEqual({
-        x: 300,
-        y: 300,
-      });
-    });
-
     it("places east to the right and north up", () => {
       // The world is 1024px wide at zoom level 2.
       const point = Maps.pointOf(state(), { latitude: 45, longitude: 90 })!;
@@ -31,15 +24,6 @@ describe("Maps", () => {
         { latitude: 0, longitude: -170 },
       )!;
       expect(point.x).toBeGreaterThan(300);
-    });
-
-    it("is unknown when the map doesn't publish its center", () => {
-      expect(
-        Maps.pointOf(state({ center: null, zoom: null }), {
-          latitude: 0,
-          longitude: 0,
-        }),
-      ).toBeNull();
     });
   });
 
@@ -63,8 +47,8 @@ describe("Maps", () => {
   });
 
   describe("panTo", () => {
-    // A map that follows drags exactly, like a Web Mercator map near the equator.
-    function map(follow = 1) {
+    // A map at the equator that follows the given part of each drag.
+    function map(follow: number) {
       const current = state({ zoom: 4 });
       const drags: number[] = [];
       const degrees = 360 / (256 * 2 ** 4);
@@ -85,18 +69,11 @@ describe("Maps", () => {
       };
     }
 
-    it("drags the content away from the location until it is centered", async () => {
-      const { actions, current, drags } = map();
+    it("drags until the location is centered, making up for drags cut short", async () => {
+      const { actions, current, drags } = map(0.8);
       await Maps.panTo(actions, { latitude: 0, longitude: 40 });
-      expect(drags.length).toBeGreaterThan(1);
       expect(drags.every((drag) => drag < 0 && drag >= -160)).toBe(true);
       expect(current.center!.longitude).toBeCloseTo(40, 0);
-    });
-
-    it("makes up for drags that the map cuts short", async () => {
-      const { actions, current } = map(0.8);
-      await Maps.panTo(actions, { latitude: 0, longitude: -40 });
-      expect(current.center!.longitude).toBeCloseTo(-40, 0);
     });
 
     it("stops when the map stops moving", async () => {

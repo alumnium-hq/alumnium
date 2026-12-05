@@ -4,14 +4,12 @@
 
 // oxlint-disable-next-line no-unused-vars -- evaluated as a function by the drivers
 function mapState(/** @type {Element | null} */ target) {
-  // Returns what a map shows: its visible box, its pins with their positions
-  // (all in viewport coordinates), and its center and zoom level when the map
-  // publishes them. Without a target it describes the first map on screen.
-  // Null if there is no map.
-  const MAPS =
-    '[aria-roledescription="map"], .gm-style, .leaflet-container, .maplibregl-map, .mapboxgl-map';
+  // Returns the visible box and the pins of a map in viewport coordinates, and
+  // its center and zoom level when it publishes them. Without a target it
+  // describes the first map on screen. Null if there is no map.
   const LIBRARIES =
     ".gm-style, .leaflet-container, .maplibregl-map, .mapboxgl-map";
+  const MAPS = `[aria-roledescription="map"], ${LIBRARIES}`;
   const CONTROLS =
     ".gmnoprint, .gm-style-cc, .gm-control-active, .leaflet-control-container, .maplibregl-control-container, .mapboxgl-control-container, a[href]";
   const PINS =
@@ -43,8 +41,7 @@ function mapState(/** @type {Element | null} */ target) {
   };
   if (box.width <= 0 || box.height <= 0) return null;
 
-  // Pins are often siblings of the element that takes the gestures, inside
-  // wrappers drawn over the same box.
+  // Pins are often siblings of the map element, inside wrappers of the same box.
   let frame = map;
   while (frame.parentElement) {
     const outer = frame.parentElement.getBoundingClientRect();
@@ -75,7 +72,6 @@ function mapState(/** @type {Element | null} */ target) {
       .replace(/\s+/g, " ")
       .trim();
     if (!name) continue;
-    // A pin can have no size of its own: its position is still where it is.
     const pin = element.getBoundingClientRect();
     if (!pin.width && !pin.height && !pin.left && !pin.top) continue;
     const point = { x: pin.left + pin.width / 2, y: pin.top + pin.height / 2 };

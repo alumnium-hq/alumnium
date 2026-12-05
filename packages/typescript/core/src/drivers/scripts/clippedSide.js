@@ -4,9 +4,8 @@
 
 // oxlint-disable-next-line no-unused-vars -- evaluated as a function by the drivers
 function clippedSide(/** @type {Element} */ element) {
-  // Returns the side on which the element is cut off by a container that hides
-  // what is outside it, as a map does with the pins it has panned away from.
-  // Null when the center of the element is inside all of its containers.
+  // Returns the side on which a container that hides its overflow cuts off the
+  // center of the element, as a map does with pins it has panned away from.
   const rect = element.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;

@@ -135,8 +135,9 @@ describe("PlaywrightDriver", () => {
       url: () => "https://example.com/slow",
     };
     const element = {
-      evaluate: vi.fn(async (script: unknown) =>
-        typeof script === "string" ? null : "BUTTON",
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
       ),
       click: vi.fn(async () => onWindowOpen()),
     };
@@ -175,8 +176,9 @@ describe("PlaywrightDriver", () => {
       isClosed: () => false,
     };
     const element = {
-      evaluate: vi.fn(async (script: unknown) =>
-        typeof script === "string" ? null : "BUTTON",
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
       ),
       click: vi.fn(),
     };
@@ -213,8 +215,9 @@ describe("PlaywrightDriver", () => {
     };
     // A pin that the map has panned away from, right of its visible part.
     const element = {
-      evaluate: vi.fn(async (script: unknown) =>
-        typeof script === "string" ? "right" : "DIV",
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? "right" : "DIV",
       ),
       click: vi.fn(),
     };
@@ -253,8 +256,9 @@ describe("PlaywrightDriver", () => {
     // A map pin: no size of its own, with a label drawn around its position.
     const refused = new Error("Element is outside of the viewport");
     const element = (box: { width: number; height: number }) => ({
-      evaluate: vi.fn(async (script: unknown) =>
-        typeof script === "string" ? null : "GMP-ADVANCED-MARKER",
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "GMP-ADVANCED-MARKER",
       ),
       boundingBox: vi.fn(async () => ({ x: 400, y: 300, ...box })),
       click: vi.fn(async () => {
