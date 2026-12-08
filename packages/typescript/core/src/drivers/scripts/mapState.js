@@ -60,7 +60,8 @@ function mapState(/** @type {Element | null} */ target) {
   const pins = [];
   for (const element of root.querySelectorAll(PINS)) {
     if (pins.length >= MAX_PINS) break;
-    if (element === map || element.closest(CONTROLS)) continue;
+    if (element.matches(MAPS) || element.contains(map)) continue;
+    if (element.closest(CONTROLS)) continue;
     const name = (
       element.getAttribute("aria-label") ||
       element.getAttribute("title") ||

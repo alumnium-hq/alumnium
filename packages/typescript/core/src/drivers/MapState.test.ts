@@ -78,8 +78,10 @@ describe("Maps", () => {
 
     it("stops when the map stops moving", async () => {
       const { actions, drags } = map(0);
-      await Maps.panTo(actions, { latitude: 0, longitude: 40 });
-      expect(drags).toHaveLength(1);
+      await expect(
+        Maps.panTo(actions, { latitude: 0, longitude: 40 }),
+      ).rejects.toThrow("stopped before the location came into view");
+      expect(drags).toHaveLength(2);
     });
 
     it("fails on a map that doesn't publish its center", async () => {

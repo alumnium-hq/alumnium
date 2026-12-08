@@ -9,12 +9,20 @@ function clippedSide(/** @type {Element} */ element) {
   const rect = element.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
+  let { position } = getComputedStyle(element);
   for (
     let container = element.parentElement;
     container;
     container = container.parentElement
   ) {
-    const { overflowX, overflowY } = getComputedStyle(container);
+    const style = getComputedStyle(container);
+    // A fixed or absolute element is only cut off by containers that hold it.
+    const holdsFixed = style.transform !== "none" || style.filter !== "none";
+    if (position === "fixed" && !holdsFixed) continue;
+    if (position === "absolute" && style.position === "static" && !holdsFixed)
+      continue;
+    position = style.position;
+    const { overflowX, overflowY } = style;
     if (overflowX === "visible" && overflowY === "visible") continue;
     const box = container.getBoundingClientRect();
     // Containers with no size hide content that is shown in other ways.

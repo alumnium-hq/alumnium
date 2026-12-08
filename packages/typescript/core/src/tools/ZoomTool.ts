@@ -97,6 +97,10 @@ export class ZoomTool extends BaseTool {
     super();
     this.id = args.id;
     this.direction = args.direction;
+    const { latitude, longitude } = args;
+    if ((typeof latitude === "number") !== (typeof longitude === "number")) {
+      throw new Error("Zooming on a place needs both latitude and longitude");
+    }
     if (typeof args.target_id === "number") {
       this.target = { id: args.target_id };
     } else if (

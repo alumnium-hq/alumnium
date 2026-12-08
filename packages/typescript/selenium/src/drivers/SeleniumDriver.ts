@@ -280,7 +280,16 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
 
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void> {
+    if (target) {
+      throw new Error(
+        "Zooming on a target is not supported here: zoom on the center of the map instead",
+      );
+    }
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it

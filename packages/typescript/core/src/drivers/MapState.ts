@@ -54,12 +54,19 @@ export class Maps {
   /** Page scripts as function expressions. */
   static readonly STATE_EXPRESSION = `(${mapStateScriptSource})`;
   static readonly CLIPPED_SIDE_EXPRESSION = `(${clippedSideScriptSource})`;
-  /** Names the control over a point, other than the target: maps don't zoom under one. */
+  /**
+   * Names the control over a point: maps don't zoom under one. The target and
+   * the map's own pins are not controls. Selectors as in scripts/mapState.js.
+   */
   static readonly CONTROL_AT_EXPRESSION = `((target, x, y) => {
     const hit = document.elementFromPoint(x, y);
     const control = hit && hit.closest("button, a[href], input, select, textarea");
     if (!control) return null;
     if (target && (control.contains(target) || target.contains(control))) return null;
+    const pin = control.matches("button") &&
+      control.closest(".gm-style, .leaflet-container, .maplibregl-map, .mapboxgl-map") &&
+      !control.closest(".gmnoprint, .gm-style-cc, .gm-control-active, .leaflet-control-container, .maplibregl-control-container, .mapboxgl-control-container");
+    if (pin) return null;
     return (control.getAttribute("aria-label") || control.textContent || "").trim().slice(0, 40) || "control";
   })`;
 
@@ -132,13 +139,17 @@ export class Maps {
     };
   }
 
-  /** Drags the map until the location is centered, planning each drag anew. */
+  /**
+   * Drags the map until the location is centered, planning each drag anew.
+   * Fails if the map stops with the location still out of view.
+   */
   static async panTo(
     actions: MapActions,
     location: MapState.Location,
   ): Promise<void> {
     let last: MapState.Location | null = null;
-    for (let drags = 0; drags < MAX_DRAGS; drags++) {
+    let still = 0;
+    for (let drags = 0; ; drags++) {
       const state = await actions.state();
       const point = state && Maps.pointOf(state, location);
       if (!state || !point) {
@@ -150,11 +161,17 @@ export class Maps {
       const x = point.x - center.x;
       const y = point.y - center.y;
       if (Math.hypot(x, y) <= TOLERANCE) return;
-      // A map that stopped moving has reached its edge.
-      const stuck =
-        last?.latitude === state.center?.latitude &&
-        last?.longitude === state.center?.longitude;
-      if (stuck) return;
+      // A map that didn't move for two drags has reached its edge.
+      const moved =
+        last?.latitude !== state.center?.latitude ||
+        last?.longitude !== state.center?.longitude;
+      still = moved ? 0 : still + 1;
+      if (still >= 2 || drags >= MAX_DRAGS) {
+        if (Maps.inView(state, point)) return;
+        throw new Error(
+          `The map stopped before the location came into view: it is still ${Maps.pansTo(state, point)} away. Zoom out first, then pan to the location again.`,
+        );
+      }
       last = state.center;
 
       // Dragging the content one way moves the view the other way.
