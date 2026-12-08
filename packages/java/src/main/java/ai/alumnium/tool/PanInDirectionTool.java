@@ -10,7 +10,8 @@ import ai.alumnium.tool.annotation.ToolField;
         + " any request to pan, move or drag a map, also by a distance in pixels: each"
         + " call moves the view by half of the map's visible height (or width). Don't"
         + " use ScrollInDirectionTool or ExecuteJavascriptTool on maps: the mouse"
-        + " wheel zooms them, and scripts can't drag them. To zoom, use ZoomTool.")
+        + " wheel zooms them, and scripts can't drag them. To bring a named place to the"
+        + " center, use PanToLocationTool. To zoom, use ZoomTool.")
 public record PanInDirectionTool(
     @ToolField(
             description = "Identifier (ID) of the map itself, not of a marker or control inside it")

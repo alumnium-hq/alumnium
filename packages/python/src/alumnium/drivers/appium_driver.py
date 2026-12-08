@@ -131,7 +131,7 @@ class AppiumDriver(BaseDriver):
     def pan_in_direction(self, id: int, direction: ScrollDirection):
         raise NotImplementedError("Panning in direction is not supported for this driver")
 
-    def zoom(self, id: int, direction: ZoomDirection):
+    def zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
         raise NotImplementedError("Zooming is not supported for this driver")
 
     @property

@@ -31,6 +31,17 @@ from .map_gestures import (
     remaining_zoom_wheel_deltas,
     zoom_wheel_delta,
 )
+from .map_state import (
+    CLIPPED_SIDE_EVALUATE_SCRIPT,
+    CONTROL_AT_EVALUATE_SCRIPT,
+    CONTROL_AT_PAGE_SCRIPT,
+    STATE_EVALUATE_SCRIPT,
+    clipped_error,
+    control_error,
+    pan_to,
+    zoom_point,
+    zoom_state,
+)
 from .playwright_driver import PlaywrightDriver
 from .scroll_area import EVALUATE_SCRIPT, SETTLE_DELAY, ScrollDirection, wheel_delta
 from .slider import AsyncSliderActions, Slider, SliderPoint
@@ -129,6 +140,10 @@ class PlaywrightAsyncDriver(BaseDriver):
         else:
             async with self._autoswitch_to_new_tab():
                 await self._scroll_element_if_needed(element)
+                # A click on an element that its container cuts off lands on something else.
+                side = await element.evaluate(CLIPPED_SIDE_EVALUATE_SCRIPT)
+                if side:
+                    raise clipped_error(id, side)
                 try:
                     await element.click(force=True)
                 except Error:
@@ -260,7 +275,29 @@ class PlaywrightAsyncDriver(BaseDriver):
         self._run_async(self._pan_in_direction(id, direction))
 
     async def _pan_in_direction(self, id: int, direction: ScrollDirection):
-        start, end = pan_points(await self._visible_box(id), direction)
+        await self._drag(*pan_points(await self._visible_box(id), direction))
+
+    def pan_to_location(self, id: int, location: dict):
+        self._run_async(self._visible_box(id))
+        pan_to(
+            lambda: self.map_state(id),
+            lambda start, end: self._run_async(self._drag(start, end)),
+            location,
+        )
+
+    def map_state(self, id: int | None = None) -> dict | None:
+        return self._run_async(self._map_state(id))
+
+    async def _map_state(self, id: int | None = None) -> dict | None:
+        if id is not None:
+            return await (await self._find_element(id)).evaluate(STATE_EVALUATE_SCRIPT)
+        try:
+            return await self.page.evaluate(f"{STATE_EVALUATE_SCRIPT}(null)")
+        except Error:
+            # Only a report: a page that is navigating has none.
+            return None
+
+    async def _drag(self, start: tuple[float, float], end: tuple[float, float]):
         # Drag like a user: maps ignore a press and release without moves between,
         # and fling when released while the pointer is still moving.
         await self.page.mouse.move(*start)
@@ -272,14 +309,18 @@ class PlaywrightAsyncDriver(BaseDriver):
             await self.page.mouse.up()
         await self.page.wait_for_timeout(PAN_SETTLE_DELAY * 1000)
 
-    def zoom(self, id: int, direction: ZoomDirection):
-        self._run_async(self._zoom(id, direction))
+    def zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
+        self._run_async(self._zoom(id, direction, target))
 
-    async def _zoom(self, id: int, direction: ZoomDirection):
+    async def _zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
         box = await self._visible_box(id)
+        point = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        if target:
+            point = await self._zoom_point(id, box, target)
         # Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
-        # even when they leave the plain wheel to the page.
-        await self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        # even when they leave the plain wheel to the page. They zoom around the
+        # pointer, so what is under it stays in place.
+        await self.page.mouse.move(*point)
         await self.page.evaluate(ZOOM_WHEEL_PROBE)
         await self.page.keyboard.down("Control")
         try:
@@ -290,6 +331,19 @@ class PlaywrightAsyncDriver(BaseDriver):
         finally:
             await self.page.keyboard.up("Control")
         await self.page.wait_for_timeout(ZOOM_SETTLE_DELAY * 1000)
+
+    async def _zoom_point(self, id: int, box: dict, target: dict) -> tuple[float, float]:
+        """Where to hold the pointer to zoom on the target, which must be in view."""
+        pin = await self._find_element(target["id"]) if "id" in target else None
+        state = zoom_state(await self._map_state(id), box)
+        point = zoom_point(state, target, await pin.bounding_box() if pin else None)
+        if pin:
+            control = await pin.evaluate(CONTROL_AT_EVALUATE_SCRIPT, list(point))
+        else:
+            control = await self.page.evaluate(CONTROL_AT_PAGE_SCRIPT, list(point))
+        if control:
+            raise control_error(control)
+        return point
 
     async def _visible_box(self, id: int) -> dict:
         """The part of the element that is on screen, in page viewport coordinates."""

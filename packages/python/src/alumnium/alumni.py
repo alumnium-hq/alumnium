@@ -14,6 +14,7 @@ from .clients.http_client import HttpClient
 from .clients.typecasting import Data
 from .drivers import Element
 from .drivers.appium_driver import AppiumDriver
+from .drivers.map_state import view
 from .drivers.playwright_async_driver import PlaywrightAsyncDriver
 from .drivers.playwright_driver import PlaywrightDriver
 from .drivers.selenium_driver import SeleniumDriver
@@ -158,7 +159,14 @@ class Alumni:
             except Exception as e:
                 logger.error(f"Error analyzing changes: {e}")
 
-        return DoResult(explanation=explanation, steps=executed_steps, changes=changes)
+        map_state = self.driver.map_state() if executed_steps else None
+
+        return DoResult(
+            explanation=explanation,
+            steps=executed_steps,
+            changes=changes,
+            map=view(map_state) if map_state else None,
+        )
 
     @retry(tries=RETRIES, delay=DELAY, logger=logger)  # pyright: ignore[reportArgumentType]
     def check(

@@ -67,6 +67,24 @@ public abstract sealed class BaseDriver permits SeleniumDriver, PlaywrightDriver
 
   public abstract void zoom(int id, ZoomDirection direction);
 
+  /** Zooms on a target that stays in place. Only browsers can. */
+  public void zoom(int id, ZoomDirection direction, MapState.Target target) {
+    if (target != null) {
+      throw new UnsupportedOperationException("Zooming on a target is not supported here");
+    }
+    zoom(id, direction);
+  }
+
+  /** Drags a map until the location is at its center. Only browsers can. */
+  public void panToLocation(int id, MapState.Location location) {
+    throw new UnsupportedOperationException("Panning a map to a location is not supported here");
+  }
+
+  /** What the map on screen shows, or null when there is none to describe. */
+  public MapState mapState() {
+    return null;
+  }
+
   public abstract String title();
 
   public abstract void type(int id, String text);

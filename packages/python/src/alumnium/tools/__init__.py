@@ -7,6 +7,7 @@ from .hover_tool import HoverTool
 from .navigate_back_tool import NavigateBackTool
 from .navigate_to_url_tool import NavigateToUrlTool
 from .pan_in_direction_tool import PanInDirectionTool
+from .pan_to_location_tool import PanToLocationTool
 from .press_key_tool import PressKeyTool
 from .print_to_pdf_tool import PrintToPdfTool
 from .scroll_in_direction_tool import ScrollInDirectionTool
@@ -27,6 +28,7 @@ __all__ = [
     "NavigateBackTool",
     "NavigateToUrlTool",
     "PanInDirectionTool",
+    "PanToLocationTool",
     "PressKeyTool",
     "PrintToPdfTool",
     "ScrollInDirectionTool",

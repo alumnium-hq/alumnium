@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ai.alumnium.tool.PanInDirectionTool;
+import ai.alumnium.tool.PanToLocationTool;
 import ai.alumnium.tool.ZoomTool;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 public class PanAndZoomTest extends BaseTest {
 
   static {
-    extraTools = List.of(PanInDirectionTool.class, ZoomTool.class);
+    extraTools = List.of(PanInDirectionTool.class, PanToLocationTool.class, ZoomTool.class);
   }
 
   private static int number(String what) {
@@ -47,6 +48,25 @@ public class PanAndZoomTest extends BaseTest {
     al.act("zoom out the map");
     al.act("zoom out the map");
     assertEquals(9, number("zoom level of the map"));
+  }
+
+  @Test
+  void testPanMapToLocation() {
+    navigate("pannable_map.html");
+    var result = al.act("pan the map to latitude 0.2, longitude 0.5");
+    assertEquals(364, number("east value of the map center"), 6);
+    assertEquals(146, number("north value of the map center"), 6);
+    var center = (java.util.Map<?, ?>) result.map().get("center");
+    assertEquals(0.5, ((Number) center.get("longitude")).doubleValue(), 0.05);
+  }
+
+  @Test
+  void testZoomOnMapPin() {
+    navigate("pannable_map.html");
+    al.act("zoom in on the $120 pin");
+    assertEquals(11, number("zoom level of the map"));
+    assertEquals(90, number("left value of the last zoom"), 4);
+    assertEquals(60, number("top value of the last zoom"), 4);
   }
 
   @Test

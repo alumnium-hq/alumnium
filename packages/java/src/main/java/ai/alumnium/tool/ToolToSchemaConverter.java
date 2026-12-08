@@ -36,7 +36,9 @@ public final class ToolToSchemaConverter {
       Map<String, Object> prop = new LinkedHashMap<>(typeSchema);
       prop.put("description", tf != null ? tf.description() : fieldName + " parameter");
       properties.put(fieldName, prop);
-      required.add(fieldName);
+      if (tf == null || tf.required()) {
+        required.add(fieldName);
+      }
     }
 
     Map<String, Object> parameters = new LinkedHashMap<>();

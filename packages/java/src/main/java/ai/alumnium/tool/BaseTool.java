@@ -25,6 +25,7 @@ public sealed interface BaseTool
         NavigateBackTool,
         NavigateToUrlTool,
         PanInDirectionTool,
+        PanToLocationTool,
         PrintToPdfTool,
         ScrollInDirectionTool,
         ScrollTool,

@@ -28,6 +28,12 @@
         height: 0;
         cursor: pointer;
       }
+      #link {
+        position: absolute;
+        left: 4px;
+        bottom: 4px;
+        font-size: 10px;
+      }
       #pin span {
         position: absolute;
         left: 0;
@@ -54,6 +60,8 @@
       tabindex="0"
     >
       <div id="pin" role="button" tabindex="0"><span>$120</span></div>
+      <!-- Like Google Maps, the map publishes its center and zoom in a link. -->
+      <a id="link" target="_blank">Open this area in Maps</a>
     </div>
     <script>
       const map = document.getElementById("map");
@@ -62,9 +70,19 @@
       const DRAG_THRESHOLD = 3;
       let press = null;
 
+      let zoomedAt = "none";
+
       function render() {
         // East and north are positive, like longitude and latitude.
-        status.textContent = `Map center: east ${Math.round(view.x)}, north ${Math.round(view.y)}. Zoom level: ${Math.round(view.zoom * 100) / 100}.`;
+        status.textContent = `Map center: east ${Math.round(view.x)}, north ${Math.round(view.y)}. Zoom level: ${Math.round(view.zoom * 100) / 100}. Last zoom at: ${zoomedAt}.`;
+        // The center in degrees, by the Web Mercator projection of web maps.
+        const world = 256 * 2 ** view.zoom;
+        const longitude = (view.x / world) * 360;
+        const latitude =
+          (Math.atan(Math.sinh((2 * Math.PI * view.y) / world)) * 180) /
+          Math.PI;
+        document.getElementById("link").href =
+          `https://maps.google.com/maps?ll=${latitude},${longitude}&z=${view.zoom}`;
       }
 
       map.addEventListener("pointerdown", (event) => {
@@ -94,6 +112,8 @@
           event.preventDefault();
           // A pinch is a burst of small wheel moves: 200px make one level.
           view.zoom -= event.deltaY / 200;
+          const box = map.getBoundingClientRect();
+          zoomedAt = `left ${Math.round(event.clientX - box.left)}, top ${Math.round(event.clientY - box.top)}`;
           render();
         },
         { passive: false },

@@ -19,4 +19,7 @@ import java.lang.annotation.Target;
 public @interface ToolField {
   /** Human-readable description of the field, surfaced to the server. */
   String description();
+
+  /** Whether the server must give the field. Optional fields are null when left out. */
+  boolean required() default true;
 }

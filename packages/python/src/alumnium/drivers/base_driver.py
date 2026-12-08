@@ -79,8 +79,16 @@ class BaseDriver(ABC):
         pass
 
     @abstractmethod
-    def zoom(self, id: int, direction: ZoomDirection):
+    def zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
         pass
+
+    def pan_to_location(self, id: int, location: dict):
+        """Drags a map until the location is at its center. Only browsers can."""
+        raise NotImplementedError("Panning a map to a location is not supported here")
+
+    def map_state(self, id: int | None = None) -> dict | None:
+        """What the map on screen shows, or None when there is none to describe."""
+        return None
 
     @property
     @abstractmethod

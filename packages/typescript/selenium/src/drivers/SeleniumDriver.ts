@@ -14,6 +14,8 @@ import {
   Env,
   HoverTool,
   Keys,
+  type MapState,
+  Maps,
   PanInDirectionTool,
   PressKeyTool,
   ScrollInDirectionTool,
@@ -253,16 +255,56 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
       { x: -width / 2, y: -height / 2, width, height },
       direction,
     );
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
+    await this.#drag(element, start, end);
+  }
+
+  @span("driver.pan_to_location", BaseDriver.spanAttrs)
+  @stateful
+  override async panToLocation(
+    id: number,
+    location: MapState.Location,
+  ): Promise<void> {
+    await this.#scrollElementIntoCenter(await this.findElement(id));
+    await Maps.panTo(
+      {
+        state: () => this.mapState(id),
+        drag: (from, to) => this.#drag(Origin.VIEWPORT, from, to),
+      },
+      location,
+    );
+  }
+
+  override async mapState(id?: number): Promise<MapState | null> {
+    if (id !== undefined) {
+      return this.driver.executeScript<MapState | null>(
+        Maps.STATE_SCRIPT,
+        await this.findElement(id),
+      );
+    }
+    // Only a report: a page that is navigating has none.
+    return this.driver
+      .executeScript<MapState | null>(Maps.STATE_SCRIPT, null)
+      .catch(() => null);
+  }
+
+  /**
+   * Drag like a user: maps ignore a press and release without moves between,
+   * and fling when released while the pointer is still moving. Points are
+   * offsets from the center of an element, or viewport coordinates.
+   */
+  async #drag(
+    origin: WebElement | Origin,
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): Promise<void> {
     const actions = this.driver
       .actions({ async: true })
-      .move({ origin: element, x: Math.round(start.x), y: Math.round(start.y) })
+      .move({ origin, x: Math.round(start.x), y: Math.round(start.y) })
       .press();
     for (let step = 1; step <= PanInDirectionTool.STEPS; step++) {
       const progress = step / PanInDirectionTool.STEPS;
       actions.move({
-        origin: element,
+        origin,
         x: Math.round(start.x + (end.x - start.x) * progress),
         y: Math.round(start.y + (end.y - start.y) * progress),
         duration: 20,
@@ -285,13 +327,13 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     direction: ZoomTool.Direction,
     target?: ZoomTool.Target,
   ): Promise<void> {
-    if (target) {
-      throw new Error(
-        "Zooming on a target is not supported here: zoom on the center of the map instead",
-      );
-    }
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
+    // Maps zoom around the pointer, so what is under it stays in place.
+    const point = target && (await this.#zoomPoint(id, target));
+    const origin = point
+      ? [Math.round(point.x), Math.round(point.y), Origin.VIEWPORT]
+      : [0, 0, element];
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
     // even when they leave the plain wheel to the page.
     // Each wheel move is performed on its own: Chrome drops moves that are
@@ -305,7 +347,13 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
         await this.driver
           .actions({ async: true })
           // @ts-expect-error -- Actions.scroll() exists since selenium-webdriver 4.2 but is missing from @types/selenium-webdriver.
-          .scroll(0, 0, 0, ZoomTool.wheelDelta(direction), element)
+          .scroll(
+            origin[0],
+            origin[1],
+            0,
+            ZoomTool.wheelDelta(direction),
+            origin[2],
+          )
           .perform();
       }
     } finally {
@@ -315,6 +363,44 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
         .perform();
     }
     await this.driver.sleep(ZoomTool.SETTLE_DELAY);
+  }
+
+  /** Where to hold the pointer to zoom on the target, which must be in view. */
+  async #zoomPoint(
+    id: number,
+    target: ZoomTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    const state = await this.mapState(id);
+    if (!state) throw new Error("Map has no visible area");
+    const pin = "id" in target ? await this.findElement(target.id) : null;
+    const point = pin
+      ? await this.driver.executeScript<{ x: number; y: number }>(
+          "const rect = arguments[0].getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };",
+          pin,
+        )
+      : Maps.pointOf(state, target as MapState.Location);
+    if (!point) {
+      throw new Error(
+        "This map doesn't tell where its center is, so it can't be zoomed on a location. Zoom on its center or on a pin instead.",
+      );
+    }
+    if (!Maps.inView(state, point)) {
+      throw new Error(
+        `The zoom target is out of view. Pan the map to it first: ${Maps.pansTo(state, point)}.`,
+      );
+    }
+    const control = await this.driver.executeScript<string | null>(
+      Maps.CONTROL_AT_SCRIPT,
+      pin,
+      point.x,
+      point.y,
+    );
+    if (control) {
+      throw new Error(
+        `The zoom target is under the "${control}" control of the page, where the map doesn't zoom. Pan the map to move the target away from it first.`,
+      );
+    }
+    return point;
   }
 
   /** The size of the element, limited to what fits on screen. */

@@ -31,6 +31,17 @@ from .map_gestures import (
     remaining_zoom_wheel_deltas,
     zoom_wheel_delta,
 )
+from .map_state import (
+    CLIPPED_SIDE_EVALUATE_SCRIPT,
+    CONTROL_AT_EVALUATE_SCRIPT,
+    CONTROL_AT_PAGE_SCRIPT,
+    STATE_EVALUATE_SCRIPT,
+    clipped_error,
+    control_error,
+    pan_to,
+    zoom_point,
+    zoom_state,
+)
 from .scroll_area import EVALUATE_SCRIPT, SETTLE_DELAY, ScrollDirection, wheel_delta
 from .slider import Slider, SliderActions, SliderPoint
 from .waiter import WAITER_SCRIPT, WAITER_SNAPSHOT_SCRIPT, wait_for_page_to_load
@@ -120,6 +131,10 @@ class PlaywrightDriver(BaseDriver):
         else:
             with self._autoswitch_to_new_tab():
                 self._scroll_element_if_needed(element)
+                # A click on an element that its container cuts off lands on something else.
+                side = element.evaluate(CLIPPED_SIDE_EVALUATE_SCRIPT)
+                if side:
+                    raise clipped_error(id, side)
                 try:
                     element.click(force=True)
                 except Error:
@@ -206,7 +221,22 @@ class PlaywrightDriver(BaseDriver):
         self.page.wait_for_timeout(SETTLE_DELAY * 1000)
 
     def pan_in_direction(self, id: int, direction: ScrollDirection):
-        start, end = pan_points(self._visible_box(id), direction)
+        self._drag(*pan_points(self._visible_box(id), direction))
+
+    def pan_to_location(self, id: int, location: dict):
+        self._visible_box(id)
+        pan_to(lambda: self.map_state(id), self._drag, location)
+
+    def map_state(self, id: int | None = None) -> dict | None:
+        if id is not None:
+            return self.find_element(id).evaluate(STATE_EVALUATE_SCRIPT)
+        try:
+            return self.page.evaluate(f"{STATE_EVALUATE_SCRIPT}(null)")
+        except Error:
+            # Only a report: a page that is navigating has none.
+            return None
+
+    def _drag(self, start: tuple[float, float], end: tuple[float, float]):
         # Drag like a user: maps ignore a press and release without moves between,
         # and fling when released while the pointer is still moving.
         self.page.mouse.move(*start)
@@ -218,11 +248,15 @@ class PlaywrightDriver(BaseDriver):
             self.page.mouse.up()
         self.page.wait_for_timeout(PAN_SETTLE_DELAY * 1000)
 
-    def zoom(self, id: int, direction: ZoomDirection):
+    def zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
         box = self._visible_box(id)
+        point = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        if target:
+            point = self._zoom_point(id, box, target)
         # Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
-        # even when they leave the plain wheel to the page.
-        self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        # even when they leave the plain wheel to the page. They zoom around the
+        # pointer, so what is under it stays in place.
+        self.page.mouse.move(*point)
         self.page.evaluate(ZOOM_WHEEL_PROBE)
         self.page.keyboard.down("Control")
         try:
@@ -233,6 +267,18 @@ class PlaywrightDriver(BaseDriver):
         finally:
             self.page.keyboard.up("Control")
         self.page.wait_for_timeout(ZOOM_SETTLE_DELAY * 1000)
+
+    def _zoom_point(self, id: int, box: dict, target: dict) -> tuple[float, float]:
+        """Where to hold the pointer to zoom on the target, which must be in view."""
+        pin = self.find_element(target["id"]) if "id" in target else None
+        point = zoom_point(zoom_state(self.map_state(id), box), target, pin.bounding_box() if pin else None)
+        if pin:
+            control = pin.evaluate(CONTROL_AT_EVALUATE_SCRIPT, list(point))
+        else:
+            control = self.page.evaluate(CONTROL_AT_PAGE_SCRIPT, list(point))
+        if control:
+            raise control_error(control)
+        return point
 
     def _visible_box(self, id: int) -> dict:
         """The part of the element that is on screen, in page viewport coordinates."""

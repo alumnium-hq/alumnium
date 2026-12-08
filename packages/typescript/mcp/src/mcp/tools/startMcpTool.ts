@@ -336,14 +336,7 @@ export const startMcpTool = McpTool.define("start", {
                   // Only the browser drivers can pan and zoom a map by gesture.
                   ...(platform === "ios" || platform === "android"
                     ? []
-                    : [
-                        PanInDirectionTool,
-                        ZoomTool,
-                        // Only Playwright can pan a map to a location so far.
-                        ...(Env.ALUMNIUM_DRIVER === "selenium"
-                          ? []
-                          : [PanToLocationTool]),
-                      ]),
+                    : [PanInDirectionTool, PanToLocationTool, ZoomTool]),
                 ],
           planner,
           disabledTools,

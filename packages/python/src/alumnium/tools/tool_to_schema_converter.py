@@ -1,5 +1,6 @@
 from enum import Enum
-from typing import Any, get_args, get_origin
+from types import UnionType
+from typing import Any, Union, get_args, get_origin
 
 from ..logutils import get_logger
 from .base_tool import BaseTool
@@ -23,6 +24,12 @@ def _pydantic_to_json_type(annotation: type | None) -> dict[str, Any]:
         pass
 
     origin = get_origin(annotation)
+
+    # An optional field has the type of its value.
+    if origin in (Union, UnionType):
+        args = [arg for arg in get_args(annotation) if arg is not type(None)]
+        if len(args) == 1:
+            return _pydantic_to_json_type(args[0])
 
     if annotation is int:
         return {"type": "integer"}

@@ -149,6 +149,7 @@ public final class PlaywrightDriver extends BaseDriver {
       autoswitchToNewTabAction(
           () -> {
             scrollElementIfNeeded(element);
+            ensureNotClipped(element, id);
             try {
               element.click(new Locator.ClickOptions().setForce(true));
             } catch (PlaywrightException e) {
@@ -162,6 +163,21 @@ public final class PlaywrightDriver extends BaseDriver {
               page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
             }
           });
+    }
+  }
+
+  /** A click on an element that its container cuts off lands on something else. */
+  private void ensureNotClipped(Locator element, int id) {
+    Object side = element.evaluate(MapState.CLIPPED_SIDE_EVALUATE_SCRIPT);
+    if (side != null) {
+      throw new IllegalStateException(
+          "Element "
+              + id
+              + " can't be clicked: it is out of view, "
+              + side
+              + " of the visible part of its container. Pan or scroll the container "
+              + side
+              + " to bring the element into view first.");
     }
   }
 
@@ -280,16 +296,38 @@ public final class PlaywrightDriver extends BaseDriver {
   @Override
   public void panInDirection(int id, ScrollDirection direction) {
     MapGestures.Drag drag = visibleFrame(id).pan(direction);
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
-    page.mouse().move(drag.start().x(), drag.start().y());
+    drag(drag.start(), drag.end());
+  }
+
+  @Override
+  public void panToLocation(int id, MapState.Location location) {
+    visibleFrame(id);
+    MapState.panTo(() -> mapState(id), this::drag, location);
+  }
+
+  @Override
+  public MapState mapState() {
+    try {
+      return MapState.of(page.evaluate(MapState.EVALUATE_PAGE_SCRIPT));
+    } catch (PlaywrightException e) {
+      // Only a report: a page that is navigating has none.
+      return null;
+    }
+  }
+
+  private MapState mapState(int id) {
+    return MapState.of(findElement(id).evaluate(MapState.EVALUATE_SCRIPT));
+  }
+
+  /**
+   * Drag like a user: maps ignore a press and release without moves between, and fling when
+   * released while the pointer is still moving.
+   */
+  private void drag(MapGestures.Point start, MapGestures.Point end) {
+    page.mouse().move(start.x(), start.y());
     page.mouse().down();
     try {
-      page.mouse()
-          .move(
-              drag.end().x(),
-              drag.end().y(),
-              new Mouse.MoveOptions().setSteps(MapGestures.PAN_STEPS));
+      page.mouse().move(end.x(), end.y(), new Mouse.MoveOptions().setSteps(MapGestures.PAN_STEPS));
       page.waitForTimeout(MapGestures.PAN_HOLD_DELAY_MS);
     } finally {
       page.mouse().up();
@@ -299,10 +337,20 @@ public final class PlaywrightDriver extends BaseDriver {
 
   @Override
   public void zoom(int id, ZoomDirection direction) {
+    zoom(id, direction, null);
+  }
+
+  @Override
+  public void zoom(int id, ZoomDirection direction, MapState.Target target) {
     MapGestures.Frame frame = visibleFrame(id);
+    MapGestures.Point point =
+        target == null
+            ? new MapGestures.Point(frame.x() + frame.width() / 2, frame.y() + frame.height() / 2)
+            : zoomPoint(id, frame, target);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
-    // even when they leave the plain wheel to the page.
-    page.mouse().move(frame.x() + frame.width() / 2, frame.y() + frame.height() / 2);
+    // even when they leave the plain wheel to the page. They zoom around the
+    // pointer, so what is under it stays in place.
+    page.mouse().move(point.x(), point.y());
     page.evaluate(MapGestures.ZOOM_WHEEL_PROBE);
     page.keyboard().down("Control");
     try {
@@ -315,6 +363,32 @@ public final class PlaywrightDriver extends BaseDriver {
       page.keyboard().up("Control");
     }
     page.waitForTimeout(MapGestures.ZOOM_SETTLE_DELAY_MS);
+  }
+
+  /** Where to hold the pointer to zoom on the target, which must be in view. */
+  private MapGestures.Point zoomPoint(int id, MapGestures.Frame frame, MapState.Target target) {
+    MapState state = MapState.in(frame, mapState(id));
+    Locator pin = target.id() == null ? null : findElement(target.id());
+    MapGestures.Point point;
+    if (pin != null) {
+      var box = pin.boundingBox();
+      if (box == null) {
+        throw new IllegalStateException("The zoom target is not visible");
+      }
+      point = new MapGestures.Point(box.x + box.width / 2, box.y + box.height / 2);
+    } else {
+      point = state.pointOf(target.location());
+      if (point == null) {
+        throw new IllegalStateException(MapState.NO_CENTER_TO_ZOOM);
+      }
+    }
+    List<Double> at = List.of(point.x(), point.y());
+    state.ensureZoomable(
+        point,
+        pin != null
+            ? pin.evaluate(MapState.CONTROL_AT_EVALUATE_SCRIPT, at)
+            : page.evaluate(MapState.CONTROL_AT_EVALUATE_PAGE_SCRIPT, at));
+    return point;
   }
 
   /** The part of the element that is on screen, in page viewport coordinates. */

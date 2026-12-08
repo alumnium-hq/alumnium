@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Callable
 from urllib.parse import urlparse
 
 from retry import retry
-from selenium.common.exceptions import MoveTargetOutOfBoundsException
+from selenium.common.exceptions import MoveTargetOutOfBoundsException, WebDriverException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.actions.wheel_input import ScrollOrigin
 from selenium.webdriver.common.keys import Keys
@@ -31,6 +31,14 @@ from .map_gestures import (
     ZoomDirection,
     pan_points,
     zoom_wheel_delta,
+)
+from .map_state import (
+    CONTROL_AT_EXECUTE_SCRIPT,
+    STATE_EXECUTE_SCRIPT,
+    control_error,
+    pan_to,
+    zoom_point,
+    zoom_state,
 )
 from .scroll_area import EXECUTE_SCRIPT, SETTLE_DELAY, ScrollDirection, wheel_delta
 from .slider import Slider, SliderActions
@@ -244,7 +252,57 @@ class SeleniumDriver(BaseDriver):
             raise
         sleep(PAN_SETTLE_DELAY)
 
-    def zoom(self, id: int, direction: ZoomDirection):
+    def pan_to_location(self, id: int, location: dict):
+        self._scroll_element_into_center(self.find_element(id))
+        pan_to(lambda: self.map_state(id), self._drag, location)
+
+    def map_state(self, id: int | None = None) -> dict | None:
+        if id is not None:
+            return self.driver.execute_script(STATE_EXECUTE_SCRIPT, self.find_element(id))
+        try:
+            return self.driver.execute_script(STATE_EXECUTE_SCRIPT, None)
+        except WebDriverException:
+            # Only a report: a page that is navigating has none.
+            return None
+
+    def _drag(self, start: tuple[float, float], end: tuple[float, float]):
+        """Drags between two points of the viewport like a user, as pan_in_direction does."""
+        actions = ActionChains(self.driver, duration=20)
+        pointer = actions.w3c_actions.pointer_action
+        pointer.move_to_location(round(start[0]), round(start[1]))
+        pointer.pointer_down()
+        for step in range(1, PAN_STEPS + 1):
+            progress = step / PAN_STEPS
+            pointer.move_to_location(
+                round(start[0] + (end[0] - start[0]) * progress),
+                round(start[1] + (end[1] - start[1]) * progress),
+            )
+        pointer.pause(PAN_HOLD_DELAY)
+        pointer.pointer_up()
+        try:
+            actions.perform()
+        except Exception:
+            # A failed move would leave the button held for the rest of the session.
+            actions.reset_actions()
+            raise
+        sleep(PAN_SETTLE_DELAY)
+
+    def _zoom_point(self, id: int, target: dict) -> tuple[float, float]:
+        """Where to hold the pointer to zoom on the target, which must be in view."""
+        state = self.map_state(id)
+        if not state:
+            raise RuntimeError("Map has no visible area")
+        pin = self.find_element(target["id"]) if "id" in target else None
+        rect = (
+            self.driver.execute_script("return arguments[0].getBoundingClientRect().toJSON();", pin) if pin else None
+        )
+        point = zoom_point(zoom_state(state, state["box"]), target, rect)
+        control = self.driver.execute_script(CONTROL_AT_EXECUTE_SCRIPT, pin, *point)
+        if control:
+            raise control_error(control)
+        return point
+
+    def zoom(self, id: int, direction: ZoomDirection, target: dict | None = None):
         element = self.find_element(id)
         self._scroll_element_into_center(element)
         # Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
@@ -252,6 +310,10 @@ class SeleniumDriver(BaseDriver):
         # Each wheel move is performed on its own: Chrome drops moves that are
         # chained into one sequence. Control stays held between performs.
         origin = ScrollOrigin.from_element(element)
+        if target:
+            # Maps zoom around the pointer, so what is under it stays in place.
+            point = self._zoom_point(id, target)
+            origin = ScrollOrigin.from_viewport(round(point[0]), round(point[1]))
         ActionChains(self.driver).key_down(Keys.CONTROL).perform()
         try:
             for _ in range(ZOOM_WHEEL_STEPS):

@@ -16,3 +16,5 @@ class DoResult:
     explanation: str
     steps: list[DoStep]
     changes: str = ""
+    # What the map on screen shows after the actions, when there is a map.
+    map: dict | None = None

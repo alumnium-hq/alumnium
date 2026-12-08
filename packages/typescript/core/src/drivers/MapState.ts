@@ -1,5 +1,6 @@
 import {
   clippedSideScriptSource,
+  controlAtScriptSource,
   mapStateScriptSource,
 } from "./scripts/bundledScripts.ts";
 
@@ -54,21 +55,10 @@ export class Maps {
   /** Page scripts as function expressions. */
   static readonly STATE_EXPRESSION = `(${mapStateScriptSource})`;
   static readonly CLIPPED_SIDE_EXPRESSION = `(${clippedSideScriptSource})`;
-  /**
-   * Names the control over a point: maps don't zoom under one. The target and
-   * the map's own pins are not controls. Selectors as in scripts/mapState.js.
-   */
-  static readonly CONTROL_AT_EXPRESSION = `((target, x, y) => {
-    const hit = document.elementFromPoint(x, y);
-    const control = hit && hit.closest("button, a[href], input, select, textarea");
-    if (!control) return null;
-    if (target && (control.contains(target) || target.contains(control))) return null;
-    const pin = control.matches("button") &&
-      control.closest(".gm-style, .leaflet-container, .maplibregl-map, .mapboxgl-map") &&
-      !control.closest(".gmnoprint, .gm-style-cc, .gm-control-active, .leaflet-control-container, .maplibregl-control-container, .mapboxgl-control-container");
-    if (pin) return null;
-    return (control.getAttribute("aria-label") || control.textContent || "").trim().slice(0, 40) || "control";
-  })`;
+  static readonly CONTROL_AT_EXPRESSION = `(${controlAtScriptSource})`;
+  /** The same scripts for WebDriver, which passes arguments by position. */
+  static readonly STATE_SCRIPT = `return (${mapStateScriptSource})(arguments[0]);`;
+  static readonly CONTROL_AT_SCRIPT = `return (${controlAtScriptSource})(arguments[0], arguments[1], arguments[2]);`;
 
   static centerOf(state: MapState): Point {
     return {

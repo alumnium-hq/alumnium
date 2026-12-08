@@ -55,6 +55,10 @@ async function bundleDriverScripts() {
     path.resolve(scriptsDir, "clippedSide.js"),
     "utf-8",
   );
+  const controlAtSource = await fs.readFile(
+    path.resolve(scriptsDir, "controlAt.js"),
+    "utf-8",
+  );
 
   const bundlePath = path.resolve(scriptsDir, "bundledScripts.ts");
   await fs.writeFile(
@@ -72,6 +76,8 @@ export const scrollAreaScriptSource = ${JSON.stringify(scrollAreaSource)};
 export const mapStateScriptSource = ${JSON.stringify(mapStateSource)};
 
 export const clippedSideScriptSource = ${JSON.stringify(clippedSideSource)};
+
+export const controlAtScriptSource = ${JSON.stringify(controlAtSource)};
 `,
   );
   return bundlePath;

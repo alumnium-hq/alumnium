@@ -6,6 +6,7 @@ import ai.alumnium.client.FindElementResult;
 import ai.alumnium.client.HttpClient;
 import ai.alumnium.driver.AppiumDriver;
 import ai.alumnium.driver.BaseDriver;
+import ai.alumnium.driver.MapState;
 import ai.alumnium.driver.PlaywrightDriver;
 import ai.alumnium.driver.SeleniumDriver;
 import ai.alumnium.result.DoResult;
@@ -360,7 +361,8 @@ public final class Alumni implements AutoCloseable {
             }
           }
 
-          return new DoResult(explanation, executedSteps, changes);
+          MapState map = executedSteps.isEmpty() ? null : driver.mapState();
+          return new DoResult(explanation, executedSteps, changes, map == null ? null : map.view());
         });
   }
 
