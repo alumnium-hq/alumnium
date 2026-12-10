@@ -135,7 +135,10 @@ describe("PlaywrightDriver", () => {
       url: () => "https://example.com/slow",
     };
     const element = {
-      evaluate: vi.fn(async () => "BUTTON"),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
+      ),
       click: vi.fn(async () => onWindowOpen()),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -173,7 +176,10 @@ describe("PlaywrightDriver", () => {
       isClosed: () => false,
     };
     const element = {
-      evaluate: vi.fn(async () => "BUTTON"),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
+      ),
       click: vi.fn(),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -185,6 +191,45 @@ describe("PlaywrightDriver", () => {
 
     expect(context.waitForEvent).not.toHaveBeenCalled();
     expect(driver.page).toBe(page);
+  });
+
+  it("does not click an element that its container cuts off", async () => {
+    const context = {
+      addInitScript: vi.fn(),
+      newCDPSession: vi.fn(async () => ({
+        send: vi.fn(async () => ({})),
+        on: vi.fn(),
+        detach: vi.fn(),
+      })),
+      on: vi.fn(),
+      waitForEvent: vi.fn(),
+    };
+    const frame = {};
+    const page = {
+      on: vi.fn(),
+      context: () => context,
+      mainFrame: () => frame,
+      frames: () => [frame],
+      waitForTimeout: vi.fn(),
+      isClosed: () => false,
+    };
+    // A pin that the map has panned away from, right of its visible part.
+    const element = {
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? "right" : "DIV",
+      ),
+      click: vi.fn(),
+    };
+    const driver = new ClickTestPlaywrightDriver(
+      page as unknown as Page,
+      element as unknown as Locator,
+    );
+
+    await expect(driver.click(1)).rejects.toThrow(
+      "it is out of view, right of the visible part of its container",
+    );
+    expect(element.click).not.toHaveBeenCalled();
   });
 
   it("clicks an element without a size at its position", async () => {
@@ -211,7 +256,10 @@ describe("PlaywrightDriver", () => {
     // A map pin: no size of its own, with a label drawn around its position.
     const refused = new Error("Element is outside of the viewport");
     const element = (box: { width: number; height: number }) => ({
-      evaluate: vi.fn(async () => "GMP-ADVANCED-MARKER"),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "GMP-ADVANCED-MARKER",
+      ),
       boundingBox: vi.fn(async () => ({ x: 400, y: 300, ...box })),
       click: vi.fn(async () => {
         throw refused;
@@ -397,6 +445,27 @@ describe("PlaywrightDriver", () => {
       ...Array(4).fill([0, -15]),
     ]);
     expect(keyboard.up).toHaveBeenCalledWith("Control");
+
+    // An amount sets how much of the visible height the drag covers.
+    mouse.move.mockClear();
+    await driver.panInDirection(1, "down", 0.2);
+    expect(mouse.move.mock.calls).toEqual([
+      [500, 440],
+      [500, 360, { steps: 10 }],
+    ]);
+
+    // A position in the screenshot is a part of the viewport's size. It is
+    // dragged to the center of the map, which is then zoomed.
+    mouse.move.mockClear();
+    await driver.zoom(1, "in", { x: 0.25, y: 0.5 });
+    expect(mouse.move.mock.calls).toEqual([
+      [375, 350],
+      [625, 450, { steps: 10 }],
+      [500, 400],
+    ]);
+    await expect(driver.zoom(1, "in", { x: 0.25, y: 0.1 })).rejects.toThrow(
+      "outside the visible part of element 1",
+    );
   });
 
   it("wheels over the middle of the visible scroll area", async () => {

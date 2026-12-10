@@ -5,7 +5,7 @@ import { Logger } from "../../../telemetry/Logger.ts";
 const logger = Logger.get(import.meta.url);
 
 export abstract class ElementsCacheToolCalls {
-  static ID_FIELDS = ["id", "from_id", "to_id"] as const;
+  static ID_FIELDS = ["id", "from_id", "to_id", "target_id"] as const;
 
   /** Extracts element ids from tool call inputs and structured output text. */
   static extractElementIds(
