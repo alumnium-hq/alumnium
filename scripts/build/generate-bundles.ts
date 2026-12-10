@@ -47,6 +47,10 @@ async function bundleDriverScripts() {
     path.resolve(scriptsDir, "scrollArea.js"),
     "utf-8",
   );
+  const clippedSideSource = await fs.readFile(
+    path.resolve(scriptsDir, "clippedSide.js"),
+    "utf-8",
+  );
 
   const bundlePath = path.resolve(scriptsDir, "bundledScripts.ts");
   await fs.writeFile(
@@ -60,6 +64,8 @@ export const sliderScriptSource = ${JSON.stringify(sliderSource)};
 export const setInputValueScriptSource = ${JSON.stringify(setInputValueSource)};
 
 export const scrollAreaScriptSource = ${JSON.stringify(scrollAreaSource)};
+
+export const clippedSideScriptSource = ${JSON.stringify(clippedSideSource)};
 `,
   );
   return bundlePath;

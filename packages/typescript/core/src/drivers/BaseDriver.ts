@@ -86,8 +86,13 @@ export abstract class BaseDriver<TElement = unknown> {
   abstract panInDirection(
     id: number,
     direction: PanInDirectionTool.Direction,
+    amount?: number,
   ): Promise<void>;
-  abstract zoom(id: number, direction: ZoomTool.Direction): Promise<void>;
+  abstract zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void>;
   abstract executeScript(script: string): Promise<void>;
   abstract switchToNextTab(): Promise<void>;
   abstract switchToPreviousTab(): Promise<void>;

@@ -56,6 +56,10 @@ export abstract class BaseServerAccessibilityTree {
       if ("to_id" in args) {
         args.to_id = this.getRawId(args.to_id);
       }
+      // Optional: models send null for a target they leave out.
+      if (args.target_id !== undefined && args.target_id !== null) {
+        args.target_id = this.getRawId(args.target_id);
+      }
 
       mappedCall.args = args;
       mappedCalls.push(mappedCall);

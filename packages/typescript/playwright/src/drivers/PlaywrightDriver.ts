@@ -17,6 +17,7 @@ import {
   Env,
   HoverTool,
   type Keys,
+  clippedSideScriptSource,
   PanInDirectionTool,
   PressKeyTool,
   retry,
@@ -352,6 +353,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
+        await this.#ensureNotClipped(element, id);
         try {
           await element.click({ force: true });
         } catch (error) {
@@ -366,6 +368,19 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
           );
         }
       });
+    }
+  }
+
+  /** A click on an element that its container cuts off lands on something else. */
+  async #ensureNotClipped(element: Locator, id: number): Promise<void> {
+    const side = await this.#call<string | null>(
+      `(${clippedSideScriptSource})`,
+      element,
+    );
+    if (side) {
+      throw new Error(
+        `Element ${id} can't be clicked: it is out of view, ${side} of the visible part of its container. Pan or scroll the container ${side} to bring the element into view first.`,
+      );
     }
   }
 
@@ -514,10 +529,36 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   async panInDirection(
     id: number,
     direction: PanInDirectionTool.Direction,
+    amount?: number,
   ): Promise<void> {
-    const { start, end } = scrollPoints(await this.#visibleBox(id), direction);
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
+    const { start, end } = scrollPoints(
+      await this.#visibleBox(id),
+      direction,
+      amount,
+    );
+    await this.#drag(start, end);
+  }
+
+  /** Calls a page script, given as a function expression, on an element. */
+  async #call<T>(script: string, element: Locator): Promise<T> {
+    const handle = (await element.evaluateHandle(script)) as JSHandle<
+      (target: unknown) => T
+    >;
+    try {
+      return await element.evaluate((target, fn) => fn(target), handle);
+    } finally {
+      await handle.dispose();
+    }
+  }
+
+  /**
+   * Drag like a user: maps ignore a press and release without moves between,
+   * and fling when released while the pointer is still moving.
+   */
+  async #drag(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): Promise<void> {
     await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
     try {
@@ -533,11 +574,31 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
 
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
-    const box = await this.#visibleBox(id);
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void> {
+    // A position read from a screenshot is a point on screen only while the
+    // page is where it was in the screenshot: don't scroll the element then.
+    const positioned = target !== undefined && "x" in target;
+    const box = await this.#visibleBox(id, !positioned);
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    if (target) {
+      // Zooming on the target where it is would keep it there, and a position
+      // read from a screenshot is only near the place: a target near an edge
+      // would leave the view after a few zooms. Bring it to the center first:
+      // the drag starts halfway, so that it also ends inside the element.
+      const point = await this.#zoomPoint(id, box, target);
+      const half = { x: (center.x - point.x) / 2, y: (center.y - point.y) / 2 };
+      await this.#drag(
+        { x: center.x - half.x, y: center.y - half.y },
+        { x: center.x + half.x, y: center.y + half.y },
+      );
+    }
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
     // even when they leave the plain wheel to the page.
-    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await this.page.mouse.move(center.x, center.y);
     await this.page.evaluate(ZoomTool.WHEEL_PROBE);
     await this.page.keyboard.down("Control");
     try {
@@ -554,19 +615,79 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     await this.page.waitForTimeout(ZoomTool.SETTLE_DELAY);
   }
 
-  /** The part of the element that is on screen, in page viewport coordinates. */
-  async #visibleBox(
+  /** Where the target is on screen. It must be in the visible part of the element. */
+  async #zoomPoint(
     id: number,
-  ): Promise<{ x: number; y: number; width: number; height: number }> {
-    const element = await this.findElement(id);
-    await this.#scrollElementIfNeeded(element);
-    const box = await element.boundingBox();
-    if (!box) throw new Error(`Element ${id} is not visible`);
-    const viewport =
+    box: { x: number; y: number; width: number; height: number },
+    target: ZoomTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    let point: { x: number; y: number };
+    if ("id" in target) {
+      const rect = await (await this.findElement(target.id)).boundingBox();
+      if (!rect) throw new Error("The zoom target is not visible");
+      point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    } else {
+      point = await this.#screenshotPoint(target);
+    }
+    const inside =
+      point.x >= box.x &&
+      point.x <= box.x + box.width &&
+      point.y >= box.y &&
+      point.y <= box.y + box.height;
+    if (!inside) {
+      throw new Error(
+        `The zoom target is outside the visible part of element ${id}, so the place to zoom on is not in view. Zoom out on element ${id}, without a target, until the place is in view, then zoom in on it again.`,
+      );
+    }
+    return point;
+  }
+
+  /** Viewport point of a position given as parts of the screenshot's size. */
+  async #screenshotPoint(position: {
+    x: number;
+    y: number;
+  }): Promise<{ x: number; y: number }> {
+    if (!this.fullPageScreenshot) {
+      const viewport = await this.#viewport();
+      return {
+        x: position.x * viewport.width,
+        y: position.y * viewport.height,
+      };
+    }
+    // A full page screenshot starts at the top of the page, not of the viewport.
+    const page = await this.page.evaluate<{
+      width: number;
+      height: number;
+      left: number;
+      top: number;
+    }>(
+      "({ width: Math.max(document.documentElement.scrollWidth, innerWidth), height: Math.max(document.documentElement.scrollHeight, innerHeight), left: scrollX, top: scrollY })",
+    );
+    return {
+      x: position.x * page.width - page.left,
+      y: position.y * page.height - page.top,
+    };
+  }
+
+  async #viewport(): Promise<{ width: number; height: number }> {
+    return (
       this.page.viewportSize() ??
       (await this.page.evaluate<{ width: number; height: number }>(
         "({ width: innerWidth, height: innerHeight })",
-      ));
+      ))
+    );
+  }
+
+  /** The part of the element that is on screen, in page viewport coordinates. */
+  async #visibleBox(
+    id: number,
+    scroll = true,
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    const element = await this.findElement(id);
+    if (scroll) await this.#scrollElementIfNeeded(element);
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`Element ${id} is not visible`);
+    const viewport = await this.#viewport();
     const x = Math.max(box.x, 0);
     const y = Math.max(box.y, 0);
     const width = Math.min(box.x + box.width, viewport.width) - x;
