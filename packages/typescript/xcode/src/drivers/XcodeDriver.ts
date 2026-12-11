@@ -8,6 +8,7 @@ import {
   type Keys,
   NavigateBackTool,
   PressKeyTool,
+  revealPoints,
   ScrollTool,
   ScrollInDirectionTool,
   scrollPoints,
@@ -19,7 +20,7 @@ import {
 import { XcodeAccessibilityTree } from "../accessibility/XcodeAccessibilityTree.ts";
 import type { XcodeSession } from "./XcodeSession.ts";
 
-const { tracer } = Telemetry.get(import.meta.url);
+const { tracer, logger } = Telemetry.get(import.meta.url);
 const { span } = tracer.dec();
 const stateful = BaseDriver.stateful;
 
@@ -53,8 +54,8 @@ export class XcodeDriver extends BaseDriver<never> {
   @span("driver.click", BaseDriver.spanAttrs)
   @stateful
   async click(id: number): Promise<void> {
-    const node = await this.#resolve(id);
-    const point = this.#pointOf(node);
+    const target = await (await this.#tree()).elementById(id);
+    const { node, point } = await this.#reach(target);
     await this.#perform(`t ${point.x} ${point.y}`, node.activationBundleId);
   }
 
@@ -62,10 +63,9 @@ export class XcodeDriver extends BaseDriver<never> {
   @stateful
   async type(id: number, text: string): Promise<void> {
     const target = await (await this.#tree()).elementById(id);
-    const node = await this.#resolveNode(target, {
+    const { node, point } = await this.#reach(target, {
       preferFocused: target.attributes["focused"] === "true",
     });
-    const point = this.#pointOf(node);
     await this.#perform(`t ${point.x} ${point.y}`, node.activationBundleId);
     // XCTest types into the focused control. Delete its current value before replacing it.
     const focused = await this.#resolveNode(node, { preferFocused: true });
@@ -200,20 +200,7 @@ export class XcodeDriver extends BaseDriver<never> {
     let frame = node.frame;
     for (let parent = node.parent; parent; parent = parent.parent) {
       if (parent.type !== "Window" || !parent.frame) continue;
-      const x = Math.max(frame.x, parent.frame.x);
-      const y = Math.max(frame.y, parent.frame.y);
-      frame = {
-        x,
-        y,
-        width:
-          Math.min(frame.x + frame.width, parent.frame.x + parent.frame.width) -
-          x,
-        height:
-          Math.min(
-            frame.y + frame.height,
-            parent.frame.y + parent.frame.height,
-          ) - y,
-      };
+      frame = frame.intersection(parent.frame);
     }
     const { start, end } = scrollPoints(frame, direction);
     await this.#perform(
@@ -348,6 +335,73 @@ export class XcodeDriver extends BaseDriver<never> {
     } finally {
       this.resetAccessibilityTree();
     }
+  }
+
+  /** How often a tap drags its target towards the middle of the screen before giving up. */
+  static readonly #REVEAL_ATTEMPTS = 3;
+  /** Slow enough for the content to follow the drag and barely coast after it. */
+  static readonly #REVEAL_DRAG_SECONDS = 1.5;
+
+  /**
+   * Resolves `target` in a fresh capture, to a point that a tap will reach.
+   *
+   * XCTest reports a hit point without regard to what is drawn over it, so nothing scrolls a
+   * target into view the way a Playwright or Appium click does. A target whose hit point is
+   * under a floating button is tapped where it is free. One that is under a tab bar or off the
+   * screen is first dragged to the middle of the screen, by the distance it is away from it.
+   */
+  async #reach(
+    target: XcodeAccessibilityTree.Node,
+    options?: XcodeAccessibilityTree.ResolveOptions,
+  ): Promise<{
+    node: XcodeAccessibilityTree.Node;
+    point: XcodeAccessibilityTree.Point;
+  }> {
+    // Activating another app can move its windows; resolve only after activation.
+    let tree = (
+      await this.session.capture(undefined, target.activationBundleId)
+    ).tree;
+    let node = tree.resolve(target, options);
+    this.#pointOf(node);
+    let point = tree.tapPoint(node);
+
+    for (
+      let attempt = 0;
+      !point.reachable && attempt < XcodeDriver.#REVEAL_ATTEMPTS;
+      attempt++
+    ) {
+      const drag = revealPoints(tree.screenFrame(node), point);
+      if (!drag) break;
+
+      const { start, end, distance } = drag;
+      logger.info(
+        "{name} is not reachable at {x},{y}, dragging it {distance} towards the middle",
+        { name: node.name ?? node.type, x: point.x, y: point.y, distance },
+      );
+      await this.#perform(
+        `t ${start.x} ${start.y} f ${end.x} ${end.y} ${XcodeDriver.#REVEAL_DRAG_SECONDS}`,
+        node.activationBundleId,
+      );
+
+      tree = (await this.session.capture(undefined, node.activationBundleId))
+        .tree;
+      node = tree.resolve(node, options);
+      this.#pointOf(node);
+      point = tree.tapPoint(node);
+    }
+
+    if (!point.reachable) {
+      logger.warn(
+        "{name} is still not reachable, tapping its hit point at {x},{y}",
+        { name: node.name ?? node.type, x: point.x, y: point.y },
+      );
+    } else if (point.covered) {
+      logger.info(
+        "Hit point of {name} is under another element, tapping {x},{y} instead",
+        { name: node.name ?? node.type, x: point.x, y: point.y },
+      );
+    }
+    return { node, point: { x: point.x, y: point.y } };
   }
 
   #pointOf(node: XcodeAccessibilityTree.Node): XcodeAccessibilityTree.Point {

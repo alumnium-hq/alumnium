@@ -3,6 +3,7 @@ import { Element } from "domhandler";
 import {
   type AccessibilityElement,
   BaseAccessibilityTree,
+  Frame,
   XmlRenderer,
 } from "@alumnium/core/internal";
 import type { MaestroSession } from "../drivers/MaestroSession.ts";
@@ -36,11 +37,13 @@ const ATTR_ORDER = [
 ] as const;
 
 export namespace MaestroAccessibilityTree {
-  export interface Frame {
+  export interface TapPoint {
     x: number;
     y: number;
-    width: number;
-    height: number;
+    /** The element's centre is under another element. */
+    covered: boolean;
+    /** Some part of the element is on screen and free to tap. */
+    reachable: boolean;
   }
 
   /** Role names inferred from the attributes Maestro provides. */
@@ -311,7 +314,7 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
     };
   }
 
-  async scrollFrame(rawId: number): Promise<MaestroAccessibilityTree.Frame> {
+  async scrollFrame(rawId: number): Promise<Frame> {
     const element = await this.elementById(rawId);
     if (!element.maestroBounds)
       throw new Error(`Element with raw_id=${rawId} has no bounds to act on`);
@@ -321,17 +324,152 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
     for (const ancestor of ancestors.slice(0, -1)) {
       const bounds = this.#expand(ancestor)["bounds"];
       if (!bounds) continue;
-      const parent = MaestroAccessibilityTree.frameOf(bounds);
-      const x = Math.max(frame.x, parent.x);
-      const y = Math.max(frame.y, parent.y);
-      frame = {
-        x,
-        y,
-        width: Math.min(frame.x + frame.width, parent.x + parent.width) - x,
-        height: Math.min(frame.y + frame.height, parent.y + parent.height) - y,
-      };
+      frame = frame.intersection(MaestroAccessibilityTree.frameOf(bounds));
     }
     return frame;
+  }
+
+  /**
+   * The point to tap for `rawId`: the centre of its bounds, unless that point cannot be reached.
+   *
+   * Maestro's hierarchy gives each element's bounds, but not whether another element is drawn
+   * over them, and a tap goes to whatever is on top. So the centre of an element can belong to
+   * something else, for example a list row that ends up under a tab bar or a floating button
+   * after a scroll: tapping it does nothing for the row and may fire the overlay's action.
+   *
+   * `covered` says the centre is under another element; the point is then the free point of the
+   * element furthest from any cover. `reachable` is false when no part of the element is free,
+   * which is the caller's cue to scroll it into view first.
+   */
+  async tapPoint(rawId: number): Promise<MaestroAccessibilityTree.TapPoint> {
+    const element = await this.elementById(rawId);
+    if (!element.maestroBounds) {
+      throw new Error(`Element with raw_id=${rawId} has no bounds to act on`);
+    }
+
+    const centre = MaestroAccessibilityTree.centreOf(element.maestroBounds);
+    const frame = await this.scrollFrame(rawId);
+    // Nothing of it is on screen.
+    if (frame.empty) return { ...centre, covered: false, reachable: false };
+
+    const point = frame.closestCenter(this.#coversOf(rawId, frame));
+    if (!point) return { ...centre, covered: true, reachable: false };
+
+    const visibleCentre = frame.center;
+    return {
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+      covered: point.x !== visibleCentre.x || point.y !== visibleCentre.y,
+      reachable: true,
+    };
+  }
+
+  /**
+   * Frames of what is drawn over `frame`, the visible part of `rawId`.
+   *
+   * The hierarchy lists later nodes on top of earlier ones, so a node after the element that is
+   * not inside it covers whatever it overlaps. A labelled node always counts. An unlabelled one
+   * counts when it holds labelled nodes and is a bar or a strip, as a tab bar or the band around
+   * a floating button is: its background takes the touch between its items. Larger unlabelled
+   * nodes are layout layers that span the screen and let touches through.
+   */
+  #coversOf(rawId: number, frame: Frame): Frame[] {
+    const covers: Frame[] = [];
+    const screen = this.screenFrame();
+    let counter = 0;
+
+    /** Returns whether the node or anything below it carries a label. */
+    const visit = (node: MaestroSession.Node, within: boolean): boolean => {
+      counter += 1;
+      const id = counter;
+      const own = within || id === rawId;
+      let holdsLabel = false;
+      for (const child of this.#childrenOf(node)) {
+        holdsLabel = visit(child, own) || holdsLabel;
+      }
+
+      const attrs = this.#expand(node);
+      const labelled = MaestroAccessibilityTree.#LABEL_ATTRS.some(
+        (name) => attrs[name],
+      );
+      // Ancestors and earlier nodes are drawn below the element, and its own nodes are part of it.
+      if (own || id < rawId || !attrs["bounds"]) return labelled || holdsLabel;
+
+      const cover = MaestroAccessibilityTree.frameOf(attrs["bounds"]);
+      const strip =
+        holdsLabel &&
+        cover.area < screen.area * MaestroAccessibilityTree.#STRIP_SHARE;
+      if ((labelled || strip) && cover.overlaps(frame)) covers.push(cover);
+      return labelled || holdsLabel;
+    };
+    for (const node of this.#hierarchy.elements) visit(node, false);
+    return covers;
+  }
+
+  static readonly #LABEL_ATTRS = [
+    "accessibilityText",
+    "content-desc",
+    "text",
+    "hintText",
+    "resource-id",
+  ];
+  /** Share of the screen below which an unlabelled node around labelled ones is a bar. */
+  static readonly #STRIP_SHARE = 0.25;
+
+  /** The screen: the bounds of the app's root node. */
+  screenFrame(): Frame {
+    for (const node of this.#hierarchy.elements) {
+      const bounds = this.#expand(node)["bounds"];
+      if (bounds) return MaestroAccessibilityTree.frameOf(bounds);
+    }
+    return new Frame(0, 0, 0, 0);
+  }
+
+  /**
+   * What identifies `rawId` beyond its position, or null when it has neither a label nor a
+   * resource id. Raw ids are positions in the hierarchy and move when the screen scrolls.
+   */
+  async signatureOf(rawId: number): Promise<string | null> {
+    const node = this.#findNode(this.#hierarchy.elements, rawId);
+    if (!node) throw new Error(`No element with raw_id=${rawId} found`);
+    return this.#signature(node);
+  }
+
+  /**
+   * The raw id of the node with `signature` whose centre is nearest to `expected`, or null.
+   * Several nodes can share a label, and the position tells the one that was scrolled apart.
+   */
+  rawIdNear(signature: string, expected: Frame.Point): number | null {
+    let nearest: number | null = null;
+    let distance = Infinity;
+    let counter = 0;
+    const visit = (node: MaestroSession.Node): void => {
+      counter += 1;
+      const id = counter;
+      const bounds = this.#expand(node)["bounds"];
+      if (bounds && this.#signature(node) === signature) {
+        const centre = MaestroAccessibilityTree.frameOf(bounds).center;
+        const nodeDistance = Math.hypot(
+          centre.x - expected.x,
+          centre.y - expected.y,
+        );
+        if (nodeDistance < distance) {
+          nearest = id;
+          distance = nodeDistance;
+        }
+      }
+      for (const child of this.#childrenOf(node)) visit(child);
+    };
+    for (const node of this.#hierarchy.elements) visit(node);
+    return nearest;
+  }
+
+  #signature(node: MaestroSession.Node): string | null {
+    const attrs = this.#expand(node);
+    const parts = MaestroAccessibilityTree.#LABEL_ATTRS.map(
+      (name) => attrs[name] ?? "",
+    );
+    return parts.some(Boolean) ? JSON.stringify(parts) : null;
   }
 
   /** Scopes the tree to the subtree rooted at `rawId`. */
@@ -381,14 +519,11 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
 
   /** Parses the centre point of a Maestro `[x1,y1][x2,y2]` bounds string. */
   static centreOf(bounds: string): { x: number; y: number } {
-    const frame = this.frameOf(bounds);
-    return {
-      x: Math.round(frame.x + frame.width / 2),
-      y: Math.round(frame.y + frame.height / 2),
-    };
+    const { x, y } = this.frameOf(bounds).center;
+    return { x: Math.round(x), y: Math.round(y) };
   }
 
-  static frameOf(bounds: string): MaestroAccessibilityTree.Frame {
+  static frameOf(bounds: string): Frame {
     const match = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(bounds);
     if (!match) throw new Error(`Unparsable Maestro bounds: ${bounds}`);
     const [x1, y1, x2, y2] = match.slice(1).map(Number) as [
@@ -397,11 +532,6 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
       number,
       number,
     ];
-    return {
-      x: x1,
-      y: y1,
-      width: x2 - x1,
-      height: y2 - y1,
-    };
+    return new Frame(x1, y1, x2 - x1, y2 - y1);
   }
 }
