@@ -175,8 +175,8 @@ describe("MaestroAccessibilityTree", () => {
 
   describe("tapPoint", () => {
     // The end of a list under a floating button and a tab bar, as on the iOS Profile tab.
-    const overlaid = () =>
-      new MaestroAccessibilityTree({
+    function overlaid() {
+      return new MaestroAccessibilityTree({
         ui_schema: {
           abbreviations: {
             b: "bounds",
@@ -210,6 +210,7 @@ describe("MaestroAccessibilityTree", () => {
           },
         ],
       });
+    }
 
     it("taps the centre of an element nothing is drawn over", async () => {
       expect(await overlaid().tapPoint(3)).toEqual({
@@ -241,8 +242,8 @@ describe("MaestroAccessibilityTree", () => {
     });
 
     // The same screen with the list scrolled short: the row sits under the tab bar.
-    const short = () =>
-      new MaestroAccessibilityTree({
+    function short() {
+      return new MaestroAccessibilityTree({
         ui_schema: {
           abbreviations: {
             b: "bounds",
@@ -276,6 +277,7 @@ describe("MaestroAccessibilityTree", () => {
           },
         ],
       });
+    }
 
     it("reports an element under a tab bar as not reachable", async () => {
       expect(await short().tapPoint(4)).toMatchObject({

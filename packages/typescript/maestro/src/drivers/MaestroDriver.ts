@@ -308,11 +308,11 @@ export class MaestroDriver extends BaseDriver<never> {
       const signature = await tree.signatureOf(id);
       if (!signature) break;
 
-      const down = tree.screenScrollPoints("down");
+      const screen = tree.screenFrame();
+      if (screen.width <= 0 || screen.height <= 0) break;
       // Below the middle of the screen: the content has to move up, which is scrolling down.
-      const direction =
-        point.y > (down.start.y + down.end.y) / 2 ? "down" : "up";
-      const { start, end } = tree.screenScrollPoints(direction);
+      const direction = point.y > screen.y + screen.height / 2 ? "down" : "up";
+      const { start, end } = scrollPoints(screen, direction);
       logger.info(
         "raw_id={id} is not reachable at {x},{y}, scrolling {direction} to reveal it",
         { id, x: point.x, y: point.y, direction },
@@ -320,8 +320,8 @@ export class MaestroDriver extends BaseDriver<never> {
       try {
         await this.session.run(lit`
           - swipe:
-              start: "${start.x},${start.y}"
-              end: "${end.x},${end.y}"
+              start: "${Math.round(start.x)},${Math.round(start.y)}"
+              end: "${Math.round(end.x)},${Math.round(end.y)}"
         `);
       } finally {
         this.resetAccessibilityTree();

@@ -357,51 +357,35 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
    */
   async tapPoint(rawId: number): Promise<MaestroAccessibilityTree.TapPoint> {
     const element = await this.elementById(rawId);
-    if (!element.maestroBounds)
+    if (!element.maestroBounds) {
       throw new Error(`Element with raw_id=${rawId} has no bounds to act on`);
+    }
 
     const centre = MaestroAccessibilityTree.centreOf(element.maestroBounds);
     const frame = await this.scrollFrame(rawId);
     // Nothing of it is on screen.
-    if (frame.width <= 0 || frame.height <= 0)
+    if (frame.width <= 0 || frame.height <= 0) {
       return { ...centre, covered: false, reachable: false };
+    }
 
     const covers = this.#coversOf(rawId, frame);
-    const inside = (
-      point: { x: number; y: number },
-      cover: MaestroAccessibilityTree.Frame,
-    ) =>
-      point.x >= cover.x &&
-      point.x <= cover.x + cover.width &&
-      point.y >= cover.y &&
-      point.y <= cover.y + cover.height;
-    const onScreen =
-      centre.x >= frame.x &&
-      centre.x <= frame.x + frame.width &&
-      centre.y >= frame.y &&
-      centre.y <= frame.y + frame.height;
-    if (onScreen && !covers.some((cover) => inside(centre, cover)))
+    if (
+      contains(frame, centre) &&
+      !covers.some((cover) => contains(cover, centre))
+    ) {
       return { ...centre, covered: false, reachable: true };
+    }
 
-    const clearance = (point: { x: number; y: number }) =>
-      Math.min(
-        Infinity,
-        ...covers.map((cover) =>
-          Math.hypot(
-            Math.max(cover.x - point.x, 0, point.x - cover.x - cover.width),
-            Math.max(cover.y - point.y, 0, point.y - cover.y - cover.height),
-          ),
-        ),
-      );
+    const { columns, rows } = MaestroAccessibilityTree.#TAP_GRID;
     let best: { x: number; y: number; clearance: number } | null = null;
-    for (let row = 0; row < 3; row++) {
-      for (let column = 0; column < 5; column++) {
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
         const point = {
-          x: Math.round(frame.x + (frame.width * (column + 0.5)) / 5),
-          y: Math.round(frame.y + (frame.height * (row + 0.5)) / 3),
+          x: Math.round(frame.x + (frame.width * (column + 0.5)) / columns),
+          y: Math.round(frame.y + (frame.height * (row + 0.5)) / rows),
         };
-        if (covers.some((cover) => inside(point, cover))) continue;
-        const candidate = { ...point, clearance: clearance(point) };
+        if (covers.some((cover) => contains(cover, point))) continue;
+        const candidate = { ...point, clearance: clearanceOf(point, covers) };
         if (!best || candidate.clearance > best.clearance) best = candidate;
       }
     }
@@ -423,7 +407,7 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
     frame: MaestroAccessibilityTree.Frame,
   ): MaestroAccessibilityTree.Frame[] {
     const covers: MaestroAccessibilityTree.Frame[] = [];
-    const screen = this.#screenFrame();
+    const screen = this.screenFrame();
     const screenArea = screen.width * screen.height;
     let counter = 0;
 
@@ -433,8 +417,9 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
       const id = counter;
       const own = within || id === rawId;
       let holdsLabel = false;
-      for (const child of this.#childrenOf(node))
+      for (const child of this.#childrenOf(node)) {
         holdsLabel = visit(child, own) || holdsLabel;
+      }
 
       const attrs = this.#expand(node);
       const labelled = MaestroAccessibilityTree.#LABEL_ATTRS.some(
@@ -471,9 +456,11 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
   ];
   /** Share of the screen below which an unlabelled node around labelled ones is a bar. */
   static readonly #STRIP_SHARE = 0.25;
+  /** Candidate tap points tried across an element whose centre is covered. */
+  static readonly #TAP_GRID = { columns: 5, rows: 3 };
 
   /** The screen: the bounds of the app's root node. */
-  #screenFrame(): MaestroAccessibilityTree.Frame {
+  screenFrame(): MaestroAccessibilityTree.Frame {
     for (const node of this.#hierarchy.elements) {
       const bounds = this.#expand(node)["bounds"];
       if (bounds) return MaestroAccessibilityTree.frameOf(bounds);
@@ -481,29 +468,13 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
     return { x: 0, y: 0, width: 0, height: 0 };
   }
 
-  /** Points for a swipe that scrolls the screen's content in `direction`. */
-  screenScrollPoints(direction: "up" | "down"): {
-    start: { x: number; y: number };
-    end: { x: number; y: number };
-  } {
-    const screen = this.#screenFrame();
-    const x = Math.round(screen.x + screen.width / 2);
-    const middle = screen.y + screen.height / 2;
-    const distance = screen.height / 4;
-    const sign = direction === "down" ? 1 : -1;
-    return {
-      start: { x, y: Math.round(middle + distance * sign) },
-      end: { x, y: Math.round(middle - distance * sign) },
-    };
-  }
-
   /**
    * What identifies `rawId` beyond its position, or null when it has neither a label nor a
    * resource id. Raw ids are positions in the hierarchy and move when the screen scrolls.
    */
   async signatureOf(rawId: number): Promise<string | null> {
-    await this.elementById(rawId);
-    const node = this.#findNode(this.#hierarchy.elements, rawId)!;
+    const node = this.#findNode(this.#hierarchy.elements, rawId);
+    if (!node) throw new Error(`No element with raw_id=${rawId} found`);
     return this.#signature(node);
   }
 
@@ -605,4 +576,32 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
       height: y2 - y1,
     };
   }
+}
+
+function contains(
+  frame: MaestroAccessibilityTree.Frame,
+  point: { x: number; y: number },
+): boolean {
+  return (
+    point.x >= frame.x &&
+    point.x <= frame.x + frame.width &&
+    point.y >= frame.y &&
+    point.y <= frame.y + frame.height
+  );
+}
+
+/** Distance from `point` to the nearest of `covers`, or Infinity without any. */
+function clearanceOf(
+  point: { x: number; y: number },
+  covers: MaestroAccessibilityTree.Frame[],
+): number {
+  return Math.min(
+    Infinity,
+    ...covers.map((cover) =>
+      Math.hypot(
+        Math.max(cover.x - point.x, 0, point.x - cover.x - cover.width),
+        Math.max(cover.y - point.y, 0, point.y - cover.y - cover.height),
+      ),
+    ),
+  );
 }

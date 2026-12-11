@@ -65,24 +65,26 @@ describe(MaestroDriver, () => {
   );
 
   describe("click", () => {
-    const screen = (bounds: string) => ({
-      ui_schema: { abbreviations: {}, defaults: {} },
-      elements: [
-        {
-          b: "[0,0][400,800]",
-          c: [
-            {
-              b: "[0,100][400,700]",
-              c: [{ rid: "log.out[0]", a11y: "Log out (now)", b: bounds }],
-            },
-            {
-              b: "[0,700][400,800]",
-              c: [{ a11y: "Home", b: "[0,700][100,800]" }],
-            },
-          ],
-        },
-      ],
-    });
+    function screen(bounds: string) {
+      return {
+        ui_schema: { abbreviations: {}, defaults: {} },
+        elements: [
+          {
+            b: "[0,0][400,800]",
+            c: [
+              {
+                b: "[0,100][400,700]",
+                c: [{ rid: "log.out[0]", a11y: "Log out (now)", b: bounds }],
+              },
+              {
+                b: "[0,700][400,800]",
+                c: [{ a11y: "Home", b: "[0,700][100,800]" }],
+              },
+            ],
+          },
+        ],
+      };
+    }
 
     it("taps the centre of a target that is on screen", async () => {
       inspect.mockResolvedValue(screen("[0,300][400,350]"));
