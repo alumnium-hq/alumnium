@@ -10,9 +10,12 @@ function clippedSide(/** @type {Element} */ element) {
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
   let { position } = getComputedStyle(element);
+  // The page itself is not a container: hidden overflow on the body applies to
+  // the viewport, which scrolls, so content past the body's box is still shown.
+  const { body } = element.ownerDocument;
   for (
     let container = element.parentElement;
-    container;
+    container && container !== body;
     container = container.parentElement
   ) {
     const style = getComputedStyle(container);

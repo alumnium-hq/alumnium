@@ -587,14 +587,28 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     if (target) {
       // Zooming on the target where it is would keep it there, and a position
       // read from a screenshot is only near the place: a target near an edge
-      // would leave the view after a few zooms. Bring it to the center first:
-      // the drag starts halfway, so that it also ends inside the element.
+      // would leave the view after a few zooms. Bring it to the center first.
       const point = await this.#zoomPoint(id, box, target);
-      const half = { x: (center.x - point.x) / 2, y: (center.y - point.y) / 2 };
-      await this.#drag(
-        { x: center.x - half.x, y: center.y - half.y },
-        { x: center.x + half.x, y: center.y + half.y },
-      );
+      const offset = { x: center.x - point.x, y: center.y - point.y };
+      // A target that is at the center already stays where it is: a drag of
+      // no length would be a click on it.
+      if (Math.hypot(offset.x, offset.y) > ZoomTool.CENTERED_DISTANCE) {
+        // Starting halfway makes the drag also end inside the element. A
+        // position can be dragged from where it is, when something covers the
+        // halfway point: a pin can't, as pressing it would click it.
+        const halfway = {
+          x: point.x + offset.x / 2,
+          y: point.y + offset.y / 2,
+        };
+        const start = await this.#dragStart(
+          id,
+          "id" in target ? [halfway] : [halfway, point],
+        );
+        await this.#drag(start, {
+          x: start.x + offset.x,
+          y: start.y + offset.y,
+        });
+      }
     }
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
     // even when they leave the plain wheel to the page.
@@ -640,6 +654,40 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
       );
     }
     return point;
+  }
+
+  /**
+   * The first of the points where the element is on top, to start a drag from.
+   * A drag that starts on something that covers the element, such as a search
+   * box over a map, would not move it.
+   */
+  async #dragStart(
+    id: number,
+    points: { x: number; y: number }[],
+  ): Promise<{ x: number; y: number }> {
+    const element = await this.findElement(id);
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`Element ${id} is not visible`);
+    // Points are measured from the element, as it can be inside a frame. The
+    // element can be a layer of the map, next to the layers that are dragged:
+    // the map is then the outermost parent that has the same box.
+    const isOnTop = (await element.evaluateHandle(
+      "(element, { x, y }) => { const rect = element.getBoundingClientRect(); const hit = element.getRootNode().elementFromPoint(rect.left + x, rect.top + y); let map = element; for (let parent = map.parentElement; parent && parent !== element.ownerDocument.body; parent = parent.parentElement) { const outer = parent.getBoundingClientRect(); if (Math.abs(outer.left - rect.left) > 1 || Math.abs(outer.top - rect.top) > 1 || Math.abs(outer.width - rect.width) > 1 || Math.abs(outer.height - rect.height) > 1) break; map = parent; } return map.contains(hit); }",
+    )) as JSHandle<(target: unknown, at: { x: number; y: number }) => boolean>;
+    try {
+      for (const point of points) {
+        const onTop = await element.evaluate(
+          (target, [fn, at]) => fn(target, at),
+          [isOnTop, { x: point.x - box.x, y: point.y - box.y }] as const,
+        );
+        if (onTop) return point;
+      }
+    } finally {
+      await isOnTop.dispose();
+    }
+    throw new Error(
+      `Something covers element ${id} where it would be dragged to bring the zoom target to its center. Pan element ${id} to bring the place closer to its center first, or zoom without a target.`,
+    );
   }
 
   /** Viewport point of a position given as parts of the screenshot's size. */
