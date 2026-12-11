@@ -43,6 +43,15 @@ export namespace MaestroAccessibilityTree {
     height: number;
   }
 
+  export interface TapPoint {
+    x: number;
+    y: number;
+    /** The element's centre is under another element. */
+    covered: boolean;
+    /** Some part of the element is on screen and free to tap. */
+    reachable: boolean;
+  }
+
   /** Role names inferred from the attributes Maestro provides. */
   export type Role = "TextField" | "CheckBox" | "Button" | "Text" | "View";
 }
@@ -332,6 +341,195 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
       };
     }
     return frame;
+  }
+
+  /**
+   * The point to tap for `rawId`: the centre of its bounds, unless something is drawn over it.
+   *
+   * A floating button or a tab bar is laid over the content, so a row near the end of a list can
+   * sit under one. A tap on its centre then lands on the overlay: the row does nothing and the
+   * overlay's action may fire. `covered` says the centre is under another element, and the point
+   * is then the element's free point furthest from any cover. `reachable` is false when no part
+   * of the element is free, which is the caller's cue to scroll it into view first.
+   */
+  async tapPoint(rawId: number): Promise<MaestroAccessibilityTree.TapPoint> {
+    const element = await this.elementById(rawId);
+    if (!element.maestroBounds)
+      throw new Error(`Element with raw_id=${rawId} has no bounds to act on`);
+
+    const centre = MaestroAccessibilityTree.centreOf(element.maestroBounds);
+    const frame = await this.scrollFrame(rawId);
+    // Nothing of it is on screen.
+    if (frame.width <= 0 || frame.height <= 0)
+      return { ...centre, covered: false, reachable: false };
+
+    const covers = this.#coversOf(rawId, frame);
+    const inside = (
+      point: { x: number; y: number },
+      cover: MaestroAccessibilityTree.Frame,
+    ) =>
+      point.x >= cover.x &&
+      point.x <= cover.x + cover.width &&
+      point.y >= cover.y &&
+      point.y <= cover.y + cover.height;
+    const onScreen =
+      centre.x >= frame.x &&
+      centre.x <= frame.x + frame.width &&
+      centre.y >= frame.y &&
+      centre.y <= frame.y + frame.height;
+    if (onScreen && !covers.some((cover) => inside(centre, cover)))
+      return { ...centre, covered: false, reachable: true };
+
+    const clearance = (point: { x: number; y: number }) =>
+      Math.min(
+        Infinity,
+        ...covers.map((cover) =>
+          Math.hypot(
+            Math.max(cover.x - point.x, 0, point.x - cover.x - cover.width),
+            Math.max(cover.y - point.y, 0, point.y - cover.y - cover.height),
+          ),
+        ),
+      );
+    let best: { x: number; y: number; clearance: number } | null = null;
+    for (let row = 0; row < 3; row++) {
+      for (let column = 0; column < 5; column++) {
+        const point = {
+          x: Math.round(frame.x + (frame.width * (column + 0.5)) / 5),
+          y: Math.round(frame.y + (frame.height * (row + 0.5)) / 3),
+        };
+        if (covers.some((cover) => inside(point, cover))) continue;
+        const candidate = { ...point, clearance: clearance(point) };
+        if (!best || candidate.clearance > best.clearance) best = candidate;
+      }
+    }
+    if (!best) return { ...centre, covered: true, reachable: false };
+    return { x: best.x, y: best.y, covered: true, reachable: true };
+  }
+
+  /**
+   * Frames of what is drawn over `frame`, the visible part of `rawId`.
+   *
+   * The hierarchy lists later nodes on top of earlier ones, so a node after the element that is
+   * not inside it covers whatever it overlaps. A labelled node always counts. An unlabelled one
+   * counts when it holds labelled nodes and is a bar or a strip, as a tab bar or the band around
+   * a floating button is: its background takes the touch between its items. Larger unlabelled
+   * nodes are layout layers that span the screen and let touches through.
+   */
+  #coversOf(
+    rawId: number,
+    frame: MaestroAccessibilityTree.Frame,
+  ): MaestroAccessibilityTree.Frame[] {
+    const covers: MaestroAccessibilityTree.Frame[] = [];
+    const screen = this.#screenFrame();
+    const screenArea = screen.width * screen.height;
+    let counter = 0;
+
+    /** Returns whether the node or anything below it carries a label. */
+    const visit = (node: MaestroSession.Node, within: boolean): boolean => {
+      counter += 1;
+      const id = counter;
+      const own = within || id === rawId;
+      let holdsLabel = false;
+      for (const child of this.#childrenOf(node))
+        holdsLabel = visit(child, own) || holdsLabel;
+
+      const attrs = this.#expand(node);
+      const labelled = MaestroAccessibilityTree.#LABEL_ATTRS.some(
+        (name) => attrs[name],
+      );
+      // Ancestors and earlier nodes are drawn below the element, and its own nodes are part of it.
+      if (own || id < rawId || !attrs["bounds"]) return labelled || holdsLabel;
+
+      const cover = MaestroAccessibilityTree.frameOf(attrs["bounds"]);
+      const strip =
+        holdsLabel &&
+        cover.width * cover.height <
+          screenArea * MaestroAccessibilityTree.#STRIP_SHARE;
+      const overlaps =
+        cover.width > 0 &&
+        cover.height > 0 &&
+        cover.x < frame.x + frame.width &&
+        cover.x + cover.width > frame.x &&
+        cover.y < frame.y + frame.height &&
+        cover.y + cover.height > frame.y;
+      if ((labelled || strip) && overlaps) covers.push(cover);
+      return labelled || holdsLabel;
+    };
+    for (const node of this.#hierarchy.elements) visit(node, false);
+    return covers;
+  }
+
+  static readonly #LABEL_ATTRS = [
+    "accessibilityText",
+    "content-desc",
+    "text",
+    "hintText",
+    "resource-id",
+  ];
+  /** Share of the screen below which an unlabelled node around labelled ones is a bar. */
+  static readonly #STRIP_SHARE = 0.25;
+
+  /** The screen: the bounds of the app's root node. */
+  #screenFrame(): MaestroAccessibilityTree.Frame {
+    for (const node of this.#hierarchy.elements) {
+      const bounds = this.#expand(node)["bounds"];
+      if (bounds) return MaestroAccessibilityTree.frameOf(bounds);
+    }
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  /** Points for a swipe that scrolls the screen's content in `direction`. */
+  screenScrollPoints(direction: "up" | "down"): {
+    start: { x: number; y: number };
+    end: { x: number; y: number };
+  } {
+    const screen = this.#screenFrame();
+    const x = Math.round(screen.x + screen.width / 2);
+    const middle = screen.y + screen.height / 2;
+    const distance = screen.height / 4;
+    const sign = direction === "down" ? 1 : -1;
+    return {
+      start: { x, y: Math.round(middle + distance * sign) },
+      end: { x, y: Math.round(middle - distance * sign) },
+    };
+  }
+
+  /**
+   * What identifies `rawId` beyond its position, or null when it has neither a label nor a
+   * resource id. Raw ids are positions in the hierarchy and move when the screen scrolls.
+   */
+  async signatureOf(rawId: number): Promise<string | null> {
+    await this.elementById(rawId);
+    const node = this.#findNode(this.#hierarchy.elements, rawId)!;
+    return this.#signature(node);
+  }
+
+  /** The raw id of the first node with `signature`, or null. */
+  rawIdOf(signature: string): number | null {
+    let counter = 0;
+    const visit = (node: MaestroSession.Node): number | null => {
+      counter += 1;
+      const id = counter;
+      if (this.#signature(node) === signature) return id;
+      for (const child of this.#childrenOf(node)) {
+        const found = visit(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (const node of this.#hierarchy.elements) {
+      const found = visit(node);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  #signature(node: MaestroSession.Node): string | null {
+    const attrs = this.#expand(node);
+    const parts = MaestroAccessibilityTree.#LABEL_ATTRS.map(
+      (name) => attrs[name] ?? "",
+    );
+    return parts.some(Boolean) ? JSON.stringify(parts) : null;
   }
 
   /** Scopes the tree to the subtree rooted at `rawId`. */

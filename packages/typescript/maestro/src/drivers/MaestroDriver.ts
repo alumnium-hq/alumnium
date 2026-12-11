@@ -284,20 +284,73 @@ export class MaestroDriver extends BaseDriver<never> {
     return tree.hasResourceId("android:id/inputArea");
   }
 
-  async #elementOf(id: number): Promise<{ bounds: string }> {
-    const tree = await this.getAccessibilityTree();
-    const element = await tree.elementById(id);
-    const bounds = element.maestroBounds;
-    if (!bounds) {
-      throw new Error(`Element with raw_id=${id} has no bounds to act on`);
-    }
-    return { bounds };
-  }
+  /** How often a tap scrolls its target towards the middle of the screen before giving up. */
+  static readonly #REVEAL_ATTEMPTS = 3;
 
+  /**
+   * Resolves `id` to a point that a tap will reach.
+   *
+   * Maestro hands out coordinates, not element handles, so nothing scrolls a target into view
+   * the way a Playwright or Appium click does. A target under a tab bar or below the screen edge
+   * is scrolled towards the middle first, and one whose centre is under a floating button is
+   * tapped where it is free.
+   */
   async #pointOf(id: number): Promise<{ x: number; y: number }> {
-    const { bounds } = await this.#elementOf(id);
-    const point = MaestroAccessibilityTree.centreOf(bounds);
-    logger.debug(`Resolved raw_id=${id} to point ${point.x},${point.y}`);
-    return point;
+    let tree = (await this.getAccessibilityTree()) as MaestroAccessibilityTree;
+    let point = await tree.tapPoint(id);
+
+    for (
+      let attempt = 0;
+      !point.reachable && attempt < MaestroDriver.#REVEAL_ATTEMPTS;
+      attempt++
+    ) {
+      // Raw ids move when the screen scrolls, so the target has to be found again by its label.
+      const signature = await tree.signatureOf(id);
+      if (!signature) break;
+
+      const down = tree.screenScrollPoints("down");
+      // Below the middle of the screen: the content has to move up, which is scrolling down.
+      const direction =
+        point.y > (down.start.y + down.end.y) / 2 ? "down" : "up";
+      const { start, end } = tree.screenScrollPoints(direction);
+      logger.info(
+        "raw_id={id} is not reachable at {x},{y}, scrolling {direction} to reveal it",
+        { id, x: point.x, y: point.y, direction },
+      );
+      try {
+        await this.session.run(lit`
+          - swipe:
+              start: "${start.x},${start.y}"
+              end: "${end.x},${end.y}"
+        `);
+      } finally {
+        this.resetAccessibilityTree();
+      }
+
+      tree = (await this.getAccessibilityTree()) as MaestroAccessibilityTree;
+      const found = tree.rawIdOf(signature);
+      if (found === null) {
+        throw new Error(
+          `Element with raw_id=${id} left the screen while scrolling it into view`,
+        );
+      }
+      id = found;
+      point = await tree.tapPoint(id);
+    }
+
+    if (!point.reachable) {
+      logger.warn(
+        "raw_id={id} is still not reachable, tapping its centre at {x},{y}",
+        { id, x: point.x, y: point.y },
+      );
+    } else if (point.covered) {
+      logger.info(
+        "Centre of raw_id={id} is under another element, tapping {x},{y} instead",
+        { id, x: point.x, y: point.y },
+      );
+    } else {
+      logger.debug(`Resolved raw_id=${id} to point ${point.x},${point.y}`);
+    }
+    return { x: point.x, y: point.y };
   }
 }

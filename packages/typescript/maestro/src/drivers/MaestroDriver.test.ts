@@ -64,6 +64,75 @@ describe(MaestroDriver, () => {
     },
   );
 
+  describe("click", () => {
+    const screen = (bounds: string) => ({
+      ui_schema: { abbreviations: {}, defaults: {} },
+      elements: [
+        {
+          b: "[0,0][400,800]",
+          c: [
+            {
+              b: "[0,100][400,700]",
+              c: [{ rid: "log.out[0]", a11y: "Log out (now)", b: bounds }],
+            },
+            {
+              b: "[0,700][400,800]",
+              c: [{ a11y: "Home", b: "[0,700][100,800]" }],
+            },
+          ],
+        },
+      ],
+    });
+
+    it("taps the centre of a target that is on screen", async () => {
+      inspect.mockResolvedValue(screen("[0,300][400,350]"));
+
+      await driver.click(3);
+
+      expect(run.mock.calls.map(([command]) => command)).toEqual([
+        '- tapOn:\n    point: "200,325"',
+      ]);
+    });
+
+    it("scrolls a target below the screen into view and taps it where it lands", async () => {
+      inspect
+        .mockResolvedValueOnce(screen("[0,1000][400,1050]"))
+        .mockResolvedValue(screen("[0,400][400,450]"));
+
+      await driver.click(3);
+
+      expect(run.mock.calls.map(([command]) => command)).toEqual([
+        '- swipe:\n    start: "200,600"\n    end: "200,200"',
+        '- tapOn:\n    point: "200,425"',
+      ]);
+    });
+
+    it("scrolls a target out from under a bar before tapping it", async () => {
+      inspect
+        .mockResolvedValueOnce(screen("[0,710][400,760]"))
+        .mockResolvedValue(screen("[0,500][400,550]"));
+
+      await driver.click(3);
+
+      expect(run.mock.calls.map(([command]) => command)).toEqual([
+        '- swipe:\n    start: "200,600"\n    end: "200,200"',
+        '- tapOn:\n    point: "200,525"',
+      ]);
+    });
+
+    it("gives up scrolling after a few attempts and taps the centre", async () => {
+      inspect.mockResolvedValue(screen("[0,1000][400,1050]"));
+
+      await driver.click(3);
+
+      const commands = run.mock.calls.map(([command]) => command);
+      expect(
+        commands.filter((command) => command.includes("swipe")),
+      ).toHaveLength(3);
+      expect(commands.at(-1)).toBe('- tapOn:\n    point: "200,1025"');
+    });
+  });
+
   it("keeps the Profile swipe on screen and above its bottom controls", async () => {
     inspect.mockResolvedValueOnce({
       ui_schema: { abbreviations: {}, defaults: {} },

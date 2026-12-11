@@ -173,6 +173,190 @@ describe("MaestroAccessibilityTree", () => {
     });
   });
 
+  describe("tapPoint", () => {
+    // The end of a list under a floating button and a tab bar, as on the iOS Profile tab.
+    const overlaid = () =>
+      new MaestroAccessibilityTree({
+        ui_schema: {
+          abbreviations: {
+            b: "bounds",
+            a11y: "accessibilityText",
+            c: "children",
+          },
+          defaults: {},
+        },
+        elements: [
+          {
+            b: "[0,0][402,874]",
+            c: [
+              {
+                b: "[0,118][402,874]",
+                c: [
+                  { b: "[12,642][390,698]", a11y: "Legal" },
+                  {
+                    b: "[12,698][390,754]",
+                    a11y: "Log out",
+                    c: [{ b: "[24,714][48,738]", a11y: "Door" }],
+                  },
+                ],
+              },
+              // A full-width wrapper around the floating button: touches pass through it.
+              {
+                b: "[0,716][402,874]",
+                c: [{ b: "[107,716][294,760]", a11y: "Switch to hosting" }],
+              },
+              { b: "[0,784][402,840]", a11y: "Tab bar" },
+            ],
+          },
+        ],
+      });
+
+    it("taps the centre of an element nothing is drawn over", async () => {
+      expect(await overlaid().tapPoint(3)).toEqual({
+        x: 201,
+        y: 670,
+        covered: false,
+        reachable: true,
+      });
+    });
+
+    it("moves off the centre when a later element is drawn over it", async () => {
+      const point = await overlaid().tapPoint(4);
+
+      expect(point.covered).toBe(true);
+      // Still on the row, and clear of the floating button.
+      expect(point.x).toBeGreaterThanOrEqual(12);
+      expect(point.x).toBeLessThanOrEqual(390);
+      expect(point.y).toBeGreaterThanOrEqual(698);
+      expect(point.y).toBeLessThanOrEqual(754);
+      expect(point.x < 107 || point.x > 294 || point.y < 716).toBe(true);
+    });
+
+    it("stays clear of the band around a floating button, not only the button", async () => {
+      const point = await overlaid().tapPoint(4);
+
+      // The unlabelled band starts at y=716 and spans the width, so only the strip above is free.
+      expect(point.reachable).toBe(true);
+      expect(point.y).toBeLessThan(716);
+    });
+
+    // The same screen with the list scrolled short: the row sits under the tab bar.
+    const short = () =>
+      new MaestroAccessibilityTree({
+        ui_schema: {
+          abbreviations: {
+            b: "bounds",
+            a11y: "accessibilityText",
+            c: "children",
+          },
+          defaults: {},
+        },
+        elements: [
+          {
+            b: "[0,0][402,874]",
+            c: [
+              {
+                b: "[0,118][402,874]",
+                c: [
+                  { b: "[12,750][390,806]", a11y: "Legal" },
+                  { b: "[12,806][390,862]", a11y: "Log out" },
+                ],
+              },
+              // Screen-sized layers around the overlays let touches through.
+              {
+                b: "[0,0][402,874]",
+                c: [
+                  {
+                    b: "[0,783][402,874]",
+                    c: [{ b: "[160,784][241,840]", a11y: "Your Trips" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+    it("reports an element under a tab bar as not reachable", async () => {
+      expect(await short().tapPoint(4)).toMatchObject({
+        covered: true,
+        reachable: false,
+      });
+    });
+
+    it("still reaches an element only partly under a tab bar", async () => {
+      const point = await short().tapPoint(3);
+
+      expect(point.reachable).toBe(true);
+      expect(point.y).toBeLessThan(783);
+    });
+
+    it("finds an element again by its label after the hierarchy changed", async () => {
+      const signature = await overlaid().signatureOf(4);
+
+      expect(signature).not.toBeNull();
+      expect(short().rawIdOf(signature!)).toBe(4);
+      expect(
+        short().rawIdOf(JSON.stringify(["Nope", "", "", "", ""])),
+      ).toBeNull();
+    });
+
+    it("has no signature for an element without a label or resource id", async () => {
+      expect(await overlaid().signatureOf(2)).toBeNull();
+    });
+
+    it("does not treat the element's own children as covering it", async () => {
+      const tree = new MaestroAccessibilityTree({
+        ui_schema: {
+          abbreviations: {
+            b: "bounds",
+            a11y: "accessibilityText",
+            c: "children",
+          },
+          defaults: {},
+        },
+        elements: [
+          {
+            b: "[0,0][100,100]",
+            a11y: "Row",
+            c: [{ b: "[0,0][100,100]", a11y: "Label" }],
+          },
+        ],
+      });
+
+      expect(await tree.tapPoint(1)).toEqual({
+        x: 50,
+        y: 50,
+        covered: false,
+        reachable: true,
+      });
+    });
+
+    it("keeps the centre when the whole element is covered", async () => {
+      const tree = new MaestroAccessibilityTree({
+        ui_schema: {
+          abbreviations: {
+            b: "bounds",
+            a11y: "accessibilityText",
+            c: "children",
+          },
+          defaults: {},
+        },
+        elements: [
+          { b: "[0,0][100,100]", a11y: "Row" },
+          { b: "[0,0][402,874]", a11y: "Sheet" },
+        ],
+      });
+
+      expect(await tree.tapPoint(1)).toEqual({
+        x: 50,
+        y: 50,
+        covered: true,
+        reachable: false,
+      });
+    });
+  });
+
   describe("centreOf", () => {
     it("returns the midpoint of a bounds string", () => {
       expect(MaestroAccessibilityTree.centreOf("[66,177][146,203]")).toEqual({
