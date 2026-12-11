@@ -6,7 +6,7 @@ const DIRECTIONS = ["up", "down", "left", "right"] as const;
 
 export class PanInDirectionTool extends BaseTool {
   static description =
-    "Pan a map or other draggable canvas by dragging it like a user. Use it for any request to pan, move or drag a map, also by a distance in pixels: each call moves the view by half of the map's visible height (or width). Don't use ScrollInDirectionTool or ExecuteJavascriptTool on maps: the mouse wheel zooms them, and scripts can't drag them. To zoom, use ZoomTool.";
+    "Pan a map or other draggable canvas by dragging it like a user. Use it for any request to pan, move or drag a map, also by a distance in pixels: each call moves the view by half of the map's visible height (or width), or by the amount given. Don't use ScrollInDirectionTool or ExecuteJavascriptTool on maps: the mouse wheel zooms them, and scripts can't drag them. To zoom, use ZoomTool.";
   static fields: FieldMetadata[] = [
     field({
       name: "id",
@@ -21,7 +21,18 @@ export class PanInDirectionTool extends BaseTool {
         "The direction named in the request, as it is: right for pan right, move right, drag right or pan right by dragging. Never reverse it, the tool works out the gesture.",
       enum: DIRECTIONS,
     }),
+    field({
+      name: "amount",
+      type: "number",
+      description:
+        "How far to move the view, as a part of the map's visible height (up, down) or width (left, right), from 0.1 to 0.9. Defaults to 0.5. To bring a place into view, estimate the amount from the screenshot.",
+      required: false,
+    }),
   ];
+
+  static readonly MIN_AMOUNT = 0.1;
+  /** A drag has to start and end inside the map. */
+  static readonly MAX_AMOUNT = 0.9;
 
   /** Pointer moves between press and release, so the drag is not taken for a click. */
   static readonly STEPS = 10;
@@ -32,15 +43,26 @@ export class PanInDirectionTool extends BaseTool {
 
   id: number;
   direction: PanInDirectionTool.Direction;
+  amount: number | undefined;
 
-  constructor(args: { id: number; direction: PanInDirectionTool.Direction }) {
+  constructor(args: {
+    id: number;
+    direction: PanInDirectionTool.Direction;
+    amount?: number | null;
+  }) {
     super();
     this.id = args.id;
     this.direction = args.direction;
+    if (typeof args.amount === "number") {
+      this.amount = Math.min(
+        PanInDirectionTool.MAX_AMOUNT,
+        Math.max(PanInDirectionTool.MIN_AMOUNT, args.amount),
+      );
+    }
   }
 
   async invoke(driver: BaseDriver): Promise<void> {
-    await driver.panInDirection(this.id, this.direction);
+    await driver.panInDirection(this.id, this.direction, this.amount);
   }
 }
 

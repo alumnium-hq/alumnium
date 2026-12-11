@@ -244,6 +244,7 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
   async panInDirection(
     id: number,
     direction: PanInDirectionTool.Direction,
+    amount?: number,
   ): Promise<void> {
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
@@ -252,6 +253,7 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     const { start, end } = scrollPoints(
       { x: -width / 2, y: -height / 2, width, height },
       direction,
+      amount,
     );
     // Drag like a user: maps ignore a press and release without moves between,
     // and fling when released while the pointer is still moving.
@@ -280,7 +282,14 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
 
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: ZoomTool.Target,
+  ): Promise<void> {
+    // Bringing a target to the center is not supported here yet, so a zoom on
+    // a target is a zoom on the center of the map, as it is without one.
+    void target;
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it

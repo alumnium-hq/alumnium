@@ -6,7 +6,7 @@ import { Logger } from "../../../telemetry/Logger.ts";
 const logger = Logger.get(import.meta.url);
 
 export abstract class ElementsCacheMask {
-  static ID_FIELDS = new Set(["id", "from_id", "to_id"]);
+  static ID_FIELDS = new Set(["id", "from_id", "to_id", "target_id"]);
   static #MASKED_RE = /^<MASKED_(\d+)>$/;
 
   static mask(

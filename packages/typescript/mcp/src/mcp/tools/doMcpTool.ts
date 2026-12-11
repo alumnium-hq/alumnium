@@ -72,7 +72,7 @@ export const doMcpTool = McpTool.define("do", {
     "Set vision=true to use a screenshot alongside the accessibility tree when controls are distinguishable by appearance. " +
     "IMPORTANT: Each call operates on the CURRENT PAGE state only. For multi-page workflows, issue separate calls (e.g., first 'navigate to URL', then 'search for X' as a separate call after page loads). " +
     "On web pages, Alumnium can interact with elements outside the viewport. On native apps, use scroll in direction to reveal controls missing from the current accessibility tree. " +
-    "To move or zoom a map on a web page, use pan in direction and zoom: scrolling a map zooms it. " +
+    "To move or zoom a map on a web page, use pan in direction and zoom: scrolling a map zooms it. For a place on a map that is not an element, such as a city, set vision=true and ask for one zoom per call, e.g. 'zoom in on Los Angeles on the map', repeating until the map is close enough. If the place leaves the view, ask to zoom out on the map, then zoom in on the place again. " +
     McpParams.DESCRIPTION,
 
   inputSchema: z.object({
@@ -87,7 +87,9 @@ export const doMcpTool = McpTool.define("do", {
     vision: z
       .boolean()
       .default(false)
-      .describe("Use a screenshot to distinguish controls by their appearance"),
+      .describe(
+        "Use a screenshot to distinguish controls by their appearance, or to find a place on a map or canvas that is not an element",
+      ),
 
     params: McpParams.input(
       `goal 'type {email} in the email field' with params {"email": "grace@example.com"}`,
