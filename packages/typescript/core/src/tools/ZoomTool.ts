@@ -6,7 +6,7 @@ const DIRECTIONS = ["in", "out"] as const;
 
 export class ZoomTool extends BaseTool {
   static description =
-    "Zoom a map or other zoomable canvas in or out, like a pinch. Use it for any request to zoom by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom. It zooms around the center of the map, unless given a target: the map first moves the target to its center, then zooms there. For a request to zoom on, into, at or around a pin or marker, give the pin's ID as target_id. Don't click a pin to zoom on it: a click opens the pin. For a request to zoom on a place that is not an element, such as a city on a map, find the place in the screenshot and give its position as x and y. Point at the place itself, not at a label or pin near it. When the place is not in the screenshot, because the map shows another area or something covers it, don't guess a position and don't zoom in: zoom out without a target, so that the place comes into view. Without a screenshot, don't give a position. For a request that names no pin or place, if the map has its own zoom in/out buttons, click them instead, unless asked not to.";
+    "Zoom a map or other zoomable canvas in or out, like a pinch. Use it for any request to zoom by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom. Without a target it zooms on the center of the map. With a target, the map first moves the target to its center, then zooms there. To zoom on a pin or marker, give its ID as target_id: don't click it, a click opens it. To zoom on a place that is not an element, such as a city, give its position in the screenshot as x and y. If the place is not visible in the screenshot, don't guess a position: zoom out without a target. If the request names no pin or place and the map has its own zoom buttons, click them instead, unless asked not to.";
   static fields: FieldMetadata[] = [
     field({
       name: "id",
@@ -24,21 +24,21 @@ export class ZoomTool extends BaseTool {
       name: "target_id",
       type: "integer",
       description:
-        "Identifier (ID) of a pin or marker inside the map to zoom on. Leave out to zoom on the center or on a position in the screenshot.",
+        "Identifier (ID) of a pin or marker inside the map to zoom on.",
       required: false,
     }),
     field({
       name: "x",
       type: "number",
       description:
-        "Horizontal position in the screenshot of a place to zoom on, from 0 at the left edge of the screenshot to 1 at its right edge. Needs y.",
+        "Horizontal position of the place in the screenshot, from 0 (left edge) to 1 (right edge). Point at the place itself, not at its label. Needs y and a screenshot.",
       required: false,
     }),
     field({
       name: "y",
       type: "number",
       description:
-        "Vertical position in the screenshot of a place to zoom on, from 0 at the top edge of the screenshot to 1 at its bottom edge. Needs x.",
+        "Vertical position of the place in the screenshot, from 0 (top edge) to 1 (bottom edge). Needs x.",
       required: false,
     }),
   ];

@@ -6,7 +6,7 @@ const DIRECTIONS = ["up", "down", "left", "right"] as const;
 
 export class PanInDirectionTool extends BaseTool {
   static description =
-    "Pan a map or other draggable canvas by dragging it like a user. Use it for any request to pan, move or drag a map, also by a distance in pixels: each call moves the view by half of the map's visible height (or width), or by the amount given. To bring a place into view, pan towards it: when there is a screenshot, read from it how far the place is, and give that as the amount. Don't use ScrollInDirectionTool or ExecuteJavascriptTool on maps: the mouse wheel zooms them, and scripts can't drag them. To zoom, use ZoomTool.";
+    "Pan a map or other draggable canvas by dragging it like a user. Use it for any request to pan, move or drag a map, also by a distance in pixels: each call moves the view by half of the map's visible height (or width), or by the amount given. Don't use ScrollInDirectionTool or ExecuteJavascriptTool on maps: the mouse wheel zooms them, and scripts can't drag them. To zoom, use ZoomTool.";
   static fields: FieldMetadata[] = [
     field({
       name: "id",
@@ -25,7 +25,7 @@ export class PanInDirectionTool extends BaseTool {
       name: "amount",
       type: "number",
       description:
-        "How far to move the view, as a part of the map's visible height (for up and down) or width (for left and right), from 0.1 to 0.9. Leave out to move by half.",
+        "How far to move the view, as a part of the map's visible height (up, down) or width (left, right), from 0.1 to 0.9. Defaults to 0.5. To bring a place into view, estimate the amount from the screenshot.",
       required: false,
     }),
   ];
