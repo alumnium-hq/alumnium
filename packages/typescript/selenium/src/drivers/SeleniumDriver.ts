@@ -287,11 +287,9 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     direction: ZoomTool.Direction,
     target?: ZoomTool.Target,
   ): Promise<void> {
-    if (target) {
-      throw new Error(
-        "Zooming on a target is not supported here: zoom on the center of the map instead",
-      );
-    }
+    // Bringing a target to the center is not supported here yet, so a zoom on
+    // a target is a zoom on the center of the map, as it is without one.
+    void target;
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it

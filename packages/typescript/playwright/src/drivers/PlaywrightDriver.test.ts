@@ -414,8 +414,12 @@ describe("PlaywrightDriver", () => {
       keyboard,
     };
     // A map whose bottom 200px are below the fold.
+    // Whether the map is on top at the point a drag would start from.
+    const onTop = vi.fn(async (_call: unknown, _args: unknown[]) => true);
     const element = {
       hover: vi.fn(async () => undefined),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: onTop,
       boundingBox: vi.fn(async () => ({
         x: 100,
         y: 200,
@@ -463,8 +467,41 @@ describe("PlaywrightDriver", () => {
       [625, 450, { steps: 10 }],
       [500, 400],
     ]);
+    expect(onTop).toHaveBeenLastCalledWith(expect.any(Function), [
+      expect.anything(),
+      { x: 275, y: 150 },
+    ]);
     await expect(driver.zoom(1, "in", { x: 0.25, y: 0.1 })).rejects.toThrow(
       "outside the visible part of element 1",
+    );
+
+    // A position at the center is zoomed on where it is: a drag of no length
+    // would be a click.
+    mouse.move.mockClear();
+    mouse.down.mockClear();
+    await driver.zoom(1, "in", { x: 0.5, y: 0.67 });
+    expect(mouse.down).not.toHaveBeenCalled();
+    expect(mouse.move.mock.calls).toEqual([[500, 400]]);
+
+    // When something covers the halfway point, the drag starts on the place.
+    mouse.move.mockClear();
+    onTop.mockResolvedValueOnce(false);
+    await driver.zoom(1, "in", { x: 0.25, y: 0.5 });
+    expect(mouse.move.mock.calls).toEqual([
+      [250, 300],
+      [500, 400, { steps: 10 }],
+      [500, 400],
+    ]);
+
+    // When something covers the place as well, the map can't be dragged.
+    onTop.mockResolvedValue(false);
+    await expect(driver.zoom(1, "in", { x: 0.25, y: 0.5 })).rejects.toThrow(
+      "Something covers element 1",
+    );
+    // A pin is not dragged by itself, as pressing it would click it.
+    onTop.mockReset().mockResolvedValueOnce(false).mockResolvedValue(true);
+    await expect(driver.zoom(1, "in", { id: 2 })).rejects.toThrow(
+      "Something covers element 1",
     );
   });
 

@@ -52,6 +52,8 @@ export class ZoomTool extends BaseTool {
   static readonly WHEEL_DELTA = 40;
   /** Maps keep animating and loading tiles after zooming. */
   static readonly SETTLE_DELAY = 500;
+  /** A target this close to the center, in pixels, is zoomed on where it is. */
+  static readonly CENTERED_DISTANCE = 5;
 
   /** Page script that records the distance of the next wheel move it gets. */
   static readonly WHEEL_PROBE =
@@ -97,11 +99,11 @@ export class ZoomTool extends BaseTool {
     this.id = args.id;
     this.direction = args.direction;
     const { x, y } = args;
-    if ((typeof x === "number") !== (typeof y === "number")) {
-      throw new Error("Zooming on a position needs both x and y");
-    }
     if (typeof args.target_id === "number") {
+      // An element is exact, so a position sent along with it is left unused.
       this.target = { id: args.target_id };
+    } else if ((typeof x === "number") !== (typeof y === "number")) {
+      throw new Error("Zooming on a position needs both x and y");
     } else if (typeof x === "number" && typeof y === "number") {
       if (x < 0 || x > 1 || y < 0 || y > 1) {
         throw new Error(
