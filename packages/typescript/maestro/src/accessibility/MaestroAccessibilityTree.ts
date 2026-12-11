@@ -344,13 +344,16 @@ export class MaestroAccessibilityTree extends BaseAccessibilityTree<MaestroSessi
   }
 
   /**
-   * The point to tap for `rawId`: the centre of its bounds, unless something is drawn over it.
+   * The point to tap for `rawId`: the centre of its bounds, unless that point cannot be reached.
    *
-   * A floating button or a tab bar is laid over the content, so a row near the end of a list can
-   * sit under one. A tap on its centre then lands on the overlay: the row does nothing and the
-   * overlay's action may fire. `covered` says the centre is under another element, and the point
-   * is then the element's free point furthest from any cover. `reachable` is false when no part
-   * of the element is free, which is the caller's cue to scroll it into view first.
+   * Maestro's hierarchy gives each element's bounds, but not whether another element is drawn
+   * over them, and a tap goes to whatever is on top. So the centre of an element can belong to
+   * something else, for example a list row that ends up under a tab bar or a floating button
+   * after a scroll: tapping it does nothing for the row and may fire the overlay's action.
+   *
+   * `covered` says the centre is under another element; the point is then the free point of the
+   * element furthest from any cover. `reachable` is false when no part of the element is free,
+   * which is the caller's cue to scroll it into view first.
    */
   async tapPoint(rawId: number): Promise<MaestroAccessibilityTree.TapPoint> {
     const element = await this.elementById(rawId);
