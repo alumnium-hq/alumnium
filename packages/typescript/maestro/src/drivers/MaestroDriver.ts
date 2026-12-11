@@ -8,6 +8,7 @@ import {
   type Driver,
   type Keys,
   PressKeyTool,
+  revealPoints,
   ScrollTool,
   ScrollInDirectionTool,
   scrollPoints,
@@ -308,27 +309,19 @@ export class MaestroDriver extends BaseDriver<never> {
     ) {
       // Raw ids move when the screen scrolls, so the target has to be found again by its label.
       const signature = await tree.signatureOf(id);
-      const screen = tree.screenFrame();
-      if (!signature || screen.empty) break;
+      const drag = revealPoints(tree.screenFrame(), point);
+      if (!signature || !drag) break;
 
-      // A drag longer than half the screen would start or end off it; the next attempt continues.
-      const middle = screen.center;
-      const reach = screen.height / 2;
-      const distance = Math.round(
-        Math.max(-reach, Math.min(reach, point.y - middle.y)),
-      );
-      if (!distance) break;
-
+      const { start, end, distance } = drag;
       logger.info(
         "raw_id={id} is not reachable at {x},{y}, dragging it {distance} towards the middle",
         { id, x: point.x, y: point.y, distance },
       );
-      const x = Math.round(middle.x);
       try {
         await this.session.run(lit`
           - swipe:
-              start: "${x},${Math.round(middle.y + distance / 2)}"
-              end: "${x},${Math.round(middle.y - distance / 2)}"
+              start: "${start.x},${start.y}"
+              end: "${end.x},${end.y}"
               duration: ${MaestroDriver.#REVEAL_DRAG_MS}
         `);
       } finally {
@@ -347,9 +340,7 @@ export class MaestroDriver extends BaseDriver<never> {
       }
       id = found;
       point = await tree.tapPoint(id);
-      logger.debug(
-        `raw_id=${id} is at ${point.x},${point.y} after the drag, expected y=${middle.y}`,
-      );
+      logger.debug(`raw_id=${id} is at ${point.x},${point.y} after the drag`);
     }
 
     if (!point.reachable) {

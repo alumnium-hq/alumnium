@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   type AccessibilityElement,
   BaseAccessibilityTree,
+  Frame,
   XmlRenderer,
 } from "@alumnium/core/internal";
 
@@ -12,9 +13,11 @@ export namespace XcodeAccessibilityTree {
     y: number;
   }
 
-  export interface Frame extends Point {
-    width: number;
-    height: number;
+  export interface TapPoint extends Point {
+    /** The hit point XCTest reports is under another element. */
+    covered: boolean;
+    /** Some part of the element is on screen and free to tap. */
+    reachable: boolean;
   }
 
   export interface ResolveOptions {
@@ -137,7 +140,83 @@ export class XcodeAccessibilityTree extends BaseAccessibilityTree<string> {
   ): XcodeAccessibilityTree.Node | undefined {
     return this.#nodes.find(predicate);
   }
+
+  /**
+   * The point to tap for `node`: its hit point, unless that point cannot be reached.
+   *
+   * XCTest reports a hit point for an element whether or not another element is drawn over it,
+   * and a tap goes to whatever is on top. So the hit point of a list row that ends up under a
+   * tab bar or a floating button after a scroll belongs to that bar or button.
+   *
+   * `covered` says the hit point is under another element; the point is then the free point of
+   * the element closest to its centre. `reachable` is false when no part of the element is free,
+   * which is the caller's cue to scroll it into view first.
+   */
+  tapPoint(node: XcodeAccessibilityTree.Node): XcodeAccessibilityTree.TapPoint {
+    const hitPoint = node.hitPoint ?? node.frame?.center;
+    if (!hitPoint) {
+      throw new Error(
+        `Xcode element ${node.identifier || node.label || node.type} has no point to act on`,
+      );
+    }
+    // Without a frame there is nothing to compare with what is drawn over it.
+    if (!node.frame) return { ...hitPoint, covered: false, reachable: true };
+
+    const frame = node.frame.intersection(this.screenFrame(node));
+    // Nothing of it is on screen.
+    if (frame.empty) return { ...hitPoint, covered: false, reachable: false };
+
+    const covers = this.#coversOf(node, frame);
+    if (
+      frame.contains(hitPoint) &&
+      !covers.some((cover) => cover.contains(hitPoint))
+    ) {
+      return { ...hitPoint, covered: false, reachable: true };
+    }
+
+    const point = frame.closestCenter(covers);
+    if (!point) return { ...hitPoint, covered: true, reachable: false };
+    return { ...point, covered: true, reachable: true };
+  }
+
+  /** The screen `node` is on: the frame of its window, or of the node itself without one. */
+  screenFrame(node: XcodeAccessibilityTree.Node): Frame {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.type === "Window" && parent.frame) return parent.frame;
+    }
+    return node.frame ?? new Frame(0, 0, 0, 0);
+  }
+
+  /**
+   * Frames of what is drawn over `frame`, the visible part of `node`.
+   *
+   * The hierarchy lists later nodes on top of earlier ones, so a node after the element that is
+   * not inside it covers whatever it overlaps. A labelled node always counts. An unlabelled one
+   * counts when it holds labelled nodes and is a bar or a strip, as a tab bar or the band around
+   * a floating button is: its background takes the touch between its items. Larger unlabelled
+   * nodes are layout layers that span the screen and let touches through.
+   */
+  #coversOf(node: XcodeAccessibilityTree.Node, frame: Frame): Frame[] {
+    const screen = this.screenFrame(node);
+    const own = new Set(flatten(node));
+    return this.#nodes
+      .filter((candidate) => {
+        if (candidate.id <= node.id || own.has(candidate) || !candidate.frame) {
+          return false;
+        }
+        const strip =
+          candidate.frame.area < screen.area * STRIP_SHARE &&
+          flatten(candidate).some(isLabelled);
+        return (
+          (isLabelled(candidate) || strip) && candidate.frame.overlaps(frame)
+        );
+      })
+      .map((candidate) => candidate.frame!);
+  }
 }
+
+/** Share of the screen below which an unlabelled node around labelled ones is a bar. */
+const STRIP_SHARE = 0.25;
 
 const NUMBER = "(-?\\d+(?:\\.\\d+)?)";
 const FRAME = new RegExp(
@@ -221,12 +300,7 @@ function parseHierarchy(source: string): XcodeAccessibilityTree.Node[] {
       name: attributes["identifier"] || attributes["label"],
       label: attributes["label"],
       value: attributes["value"],
-      frame: frame && {
-        x: frame[0],
-        y: frame[1],
-        width: frame[2],
-        height: frame[3],
-      },
+      frame: frame && new Frame(...frame),
       hitPoint: hitPoint && { x: hitPoint[0], y: hitPoint[1] },
       activationBundleId:
         /activationBundleId:\s*([^,\s]+)/.exec(description!)?.[1] ?? bundleId,
@@ -248,6 +322,10 @@ function flatten(
   node: XcodeAccessibilityTree.Node,
 ): XcodeAccessibilityTree.Node[] {
   return [node, ...node.children.flatMap(flatten)];
+}
+
+function isLabelled(node: XcodeAccessibilityTree.Node): boolean {
+  return Boolean(node.label || node.identifier);
 }
 
 function toXml(node: XcodeAccessibilityTree.Node): Element {

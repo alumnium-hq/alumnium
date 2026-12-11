@@ -13,7 +13,10 @@ export function scrollPoints(
   };
   const horizontal = direction === "left" || direction === "right";
   const axis = horizontal ? "x" : "y";
-  const distance = (horizontal ? frame.width : frame.height) / 4;
+  const distance =
+    (horizontal ? frame.width : frame.height) /
+    // TEMPORARY, local experiment only. Remove before committing.
+    Number(process.env.ALUMNIUM_DEV_SCROLL_DIVISOR ?? 4);
   const sign = direction === "down" || direction === "right" ? 1 : -1;
   return {
     start: { ...center, [axis]: center[axis] + distance * sign },

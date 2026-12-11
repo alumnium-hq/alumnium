@@ -17,6 +17,7 @@ import {
   ScrollInDirectionTool,
   TypeTool,
 } from "@alumnium/core";
+import { overlaidSource } from "../accessibility/__fixtures__/overlaidSource.ts";
 import { XcodeAccessibilityTree } from "../accessibility/XcodeAccessibilityTree.ts";
 import { XcodeDriver } from "./XcodeDriver.ts";
 import { XcodeSession } from "./XcodeSession.ts";
@@ -237,6 +238,53 @@ describe(XcodeDriver, () => {
     source = source.replace("{100, 200}", "{150, 250}");
     await driver.click(2);
     expect(capture).toHaveBeenCalledWith("t 150 250", "com.ayodeji.TodoList");
+  });
+
+  describe("click on a covered element", () => {
+    function gestures(): string[] {
+      return capture.mock.calls.flatMap(([command]) =>
+        command ? [command] : [],
+      );
+    }
+
+    it("taps the free part of an element whose hit point is under another one", async () => {
+      source = overlaidSource(620);
+      await driver.getAccessibilityTree();
+
+      await driver.click(4);
+
+      expect(gestures()).toEqual(["t 200 630"]);
+    });
+
+    it("drags an element under a bar to the middle of the screen and taps it there", async () => {
+      source = overlaidSource(700);
+      await driver.getAccessibilityTree();
+      capture.mockImplementation(async (command) => {
+        if (command?.includes(" f ")) source = overlaidSource(370);
+        return {
+          tree: new XcodeAccessibilityTree(source),
+          screenshotPath: "/tmp/screen.png",
+        };
+      });
+
+      await driver.click(4);
+
+      expect(gestures()).toEqual(["t 200 565 f 200 235 1.5", "t 200 400"]);
+    });
+
+    it("gives up after a few drags and taps the hit point", async () => {
+      source = overlaidSource(700);
+      await driver.getAccessibilityTree();
+
+      await driver.click(4);
+
+      expect(gestures()).toEqual([
+        "t 200 565 f 200 235 1.5",
+        "t 200 565 f 200 235 1.5",
+        "t 200 565 f 200 235 1.5",
+        "t 200 730",
+      ]);
+    });
   });
 
   it("invalidates the tree even when an interaction fails", async () => {

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { ServerXcodeAccessibilityTree } from "@alumnium/core/internal";
+import { overlaidSource } from "./__fixtures__/overlaidSource.ts";
 import { XcodeAccessibilityTree } from "./XcodeAccessibilityTree.ts";
 
 describe(XcodeAccessibilityTree, () => {
@@ -34,6 +35,52 @@ describe(XcodeAccessibilityTree, () => {
     });
     expect(await tree.toStr()).not.toContain("hitPoint");
     expect(await tree.toStr()).not.toContain("pid");
+  });
+
+  describe("tapPoint", () => {
+    async function row(y: number) {
+      const tree = new XcodeAccessibilityTree(overlaidSource(y));
+      return tree.tapPoint(await tree.elementById(4));
+    }
+
+    it("is the hit point of an element nothing is drawn over", async () => {
+      expect(await row(300)).toEqual({
+        x: 200,
+        y: 330,
+        covered: false,
+        reachable: true,
+      });
+    });
+
+    it("moves to the free part when the hit point is under a later element", async () => {
+      expect(await row(620)).toEqual({
+        x: 200,
+        y: 630,
+        covered: true,
+        reachable: true,
+      });
+    });
+
+    it("reports an element under a bar as not reachable", async () => {
+      expect(await row(700)).toMatchObject({ covered: true, reachable: false });
+    });
+
+    it("reports an element below the screen as not reachable", async () => {
+      expect(await row(900)).toMatchObject({ reachable: false });
+    });
+
+    it("trusts the hit point of an element without a frame", async () => {
+      const tree = new XcodeAccessibilityTree(
+        "Application bundle identifier: com.example.app\nApplication, label: 'App'\n Button, label: 'Go', hitPoint: {10.0, 20.0}",
+      );
+
+      expect(tree.tapPoint(await tree.elementById(2))).toEqual({
+        x: 10,
+        y: 20,
+        covered: false,
+        reachable: true,
+      });
+    });
   });
 
   it("preserves raw IDs when scoped to a subtree", async () => {

@@ -33,6 +33,7 @@ export * from "./drivers/PageWaiter.ts";
 export * from "./drivers/SimulatorWindow.ts";
 export * from "./drivers/Slider.ts";
 export * from "./drivers/keys.ts";
+export * from "./drivers/revealPoints.ts";
 export * from "./drivers/scripts/bundledScripts.ts";
 export * from "./drivers/scripts/scripts.ts";
 export * from "./drivers/scrollPoints.ts";
