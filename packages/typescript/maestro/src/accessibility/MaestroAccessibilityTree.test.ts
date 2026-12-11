@@ -293,13 +293,16 @@ describe("MaestroAccessibilityTree", () => {
       expect(point.y).toBeLessThan(783);
     });
 
-    it("finds an element again by its label after the hierarchy changed", async () => {
+    it("finds an element again by its label and where it is expected", async () => {
       const signature = await overlaid().signatureOf(4);
 
       expect(signature).not.toBeNull();
-      expect(short().rawIdOf(signature!)).toBe(4);
+      expect(short().rawIdNear(signature!, { x: 200, y: 400 })).toBe(4);
       expect(
-        short().rawIdOf(JSON.stringify(["Nope", "", "", "", ""])),
+        short().rawIdNear(JSON.stringify(["Nope", "", "", "", ""]), {
+          x: 200,
+          y: 400,
+        }),
       ).toBeNull();
     });
 

@@ -28,6 +28,7 @@ export * from "./clients/typecasting.ts";
 export * from "./drivers/BaseDriver.ts";
 export * from "./drivers/Downloads.ts";
 export * from "./drivers/Driver.ts";
+export * from "./drivers/Frame.ts";
 export * from "./drivers/PageWaiter.ts";
 export * from "./drivers/SimulatorWindow.ts";
 export * from "./drivers/Slider.ts";
