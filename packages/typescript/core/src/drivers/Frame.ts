@@ -1,8 +1,5 @@
 /** A rectangle on the screen, in the coordinates the driver taps and swipes with. */
 export class Frame {
-  /** Candidate points tried across a frame whose centre is covered. */
-  static readonly #GRID = { columns: 5, rows: 3 };
-
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -58,34 +55,40 @@ export class Frame {
    * itself when it is free, or null when no point is.
    *
    * A tap goes to whatever is drawn on top, so the centre of an element under another one
-   * belongs to that one. Points are taken from a grid across the frame, not searched exactly.
+   * belongs to that one. The edges of the overlapping frames cut this frame into cells that are
+   * each covered or free as a whole, and the point is the middle of the nearest free cell.
    */
   closestCenter(overlapping: Frame[]): Frame.Point | null {
     if (this.empty) return null;
 
     const center = this.center;
-    const { columns, rows } = Frame.#GRID;
-    const candidates = [center];
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        candidates.push({
-          x: this.x + (this.width * (column + 0.5)) / columns,
-          y: this.y + (this.height * (row + 0.5)) / rows,
-        });
-      }
-    }
+    if (!overlapping.some((frame) => frame.contains(center))) return center;
+
+    const xs = cuts(
+      this.x,
+      this.x + this.width,
+      overlapping.flatMap((frame) => [frame.x, frame.x + frame.width]),
+    );
+    const ys = cuts(
+      this.y,
+      this.y + this.height,
+      overlapping.flatMap((frame) => [frame.y, frame.y + frame.height]),
+    );
 
     let closest: Frame.Point | null = null;
     let distance = Infinity;
-    for (const candidate of candidates) {
-      if (overlapping.some((frame) => frame.contains(candidate))) continue;
-      const candidateDistance = Math.hypot(
-        candidate.x - center.x,
-        candidate.y - center.y,
-      );
-      if (candidateDistance < distance) {
-        closest = candidate;
-        distance = candidateDistance;
+    for (let row = 1; row < ys.length; row++) {
+      for (let column = 1; column < xs.length; column++) {
+        const cell = {
+          x: (xs[column - 1]! + xs[column]!) / 2,
+          y: (ys[row - 1]! + ys[row]!) / 2,
+        };
+        if (overlapping.some((frame) => frame.contains(cell))) continue;
+        const cellDistance = Math.hypot(cell.x - center.x, cell.y - center.y);
+        if (cellDistance < distance) {
+          closest = cell;
+          distance = cellDistance;
+        }
       }
     }
     return closest;
@@ -97,4 +100,10 @@ export namespace Frame {
     x: number;
     y: number;
   }
+}
+
+/** The ends of the range from `start` to `end` and the `edges` inside it, in order. */
+function cuts(start: number, end: number, edges: number[]): number[] {
+  const inside = edges.filter((edge) => edge > start && edge < end);
+  return [...new Set([start, ...inside, end])].sort((a, b) => a - b);
 }

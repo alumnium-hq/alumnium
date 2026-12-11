@@ -68,6 +68,18 @@ describe(Frame, () => {
       expect(row.closestCenter([button, bar])).toEqual({ x: 200, y: 610 });
     });
 
+    it("finds a free strip however narrow it is", () => {
+      const sheet = new Frame(0, 604, 400, 300);
+
+      expect(row.closestCenter([sheet])).toEqual({ x: 200, y: 602 });
+    });
+
+    it("ignores the parts of overlapping frames outside the frame", () => {
+      const corner = new Frame(-50, 550, 300, 100);
+
+      expect(row.closestCenter([corner])).toEqual({ x: 125, y: 655 });
+    });
+
     it("is null when the frame is covered entirely", () => {
       const sheet = new Frame(0, 500, 400, 300);
 
