@@ -302,6 +302,8 @@
       return element.currentSrc || element.src || null;
     }
     if (element instanceof HTMLIFrameElement) {
+      // Lazy frames outside the viewport, e.g. in closed dialogs, never load.
+      if (element.loading === "lazy") return null;
       return !initial && element.src && !element.src.startsWith("about:")
         ? element.src
         : null;
