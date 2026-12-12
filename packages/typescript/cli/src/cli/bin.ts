@@ -10,14 +10,23 @@ await main();
 async function main() {
   await setupEmbeddedDependencies();
 
-  const [{ InstallCommand, McpCommand }, { ServerCommand }, { CacheCommand }] =
-    await Promise.all([
-      import("@alumnium/mcp"),
-      import("@alumnium/server"),
-      import("./CacheCommand.ts"),
-    ]);
+  const [
+    { InstallCommand, McpCommand },
+    { KnowledgeCommand, ServerCommand },
+    { CacheCommand },
+  ] = await Promise.all([
+    import("@alumnium/mcp"),
+    import("@alumnium/server"),
+    import("./CacheCommand.ts"),
+  ]);
 
-  const COMMANDS = [InstallCommand, ServerCommand, McpCommand, CacheCommand];
+  const COMMANDS = [
+    InstallCommand,
+    ServerCommand,
+    McpCommand,
+    CacheCommand,
+    KnowledgeCommand.command,
+  ];
 
   CliCommand.parse({
     name: "alumnium",
