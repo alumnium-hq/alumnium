@@ -291,10 +291,13 @@
       return element.src;
     }
     if (element instanceof HTMLLinkElement) {
+      if (!element.href) return null;
       const rel = element.rel.toLowerCase();
-      const loads =
-        rel === "stylesheet" || rel === "preload" || rel === "modulepreload";
-      return loads && element.href && !element.sheet ? element.href : null;
+      if (rel === "stylesheet") return element.sheet ? null : element.href;
+      // Preloads expose no loaded state, so one that finished before the waiter
+      // was installed would never report loading it.
+      const preloads = rel === "preload" || rel === "modulepreload";
+      return preloads && !initial ? element.href : null;
     }
     if (element instanceof HTMLImageElement) {
       // Lazy images outside the viewport do not load until scrolled to.
