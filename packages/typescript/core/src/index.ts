@@ -25,6 +25,7 @@ export {
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,

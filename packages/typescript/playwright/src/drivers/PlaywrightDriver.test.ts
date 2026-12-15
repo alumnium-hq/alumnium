@@ -458,51 +458,81 @@ describe("PlaywrightDriver", () => {
       [500, 360, { steps: 10 }],
     ]);
 
-    // A position in the screenshot is a part of the viewport's size. It is
-    // dragged to the center of the map, which is then zoomed.
+    // A position is a part of the visible part of the map. It is dragged to
+    // the center of the map.
     mouse.move.mockClear();
-    await driver.zoom(1, "in", { x: 0.25, y: 0.5 });
+    await driver.panTo(1, { x: 0.25, y: 0.25 });
     expect(mouse.move.mock.calls).toEqual([
-      [375, 350],
-      [625, 450, { steps: 10 }],
-      [500, 400],
+      [400, 350],
+      [600, 450, { steps: 10 }],
     ]);
     expect(onTop).toHaveBeenLastCalledWith(expect.any(Function), [
       expect.anything(),
-      { x: 275, y: 150 },
+      { x: 300, y: 150 },
     ]);
-    await expect(driver.zoom(1, "in", { x: 0.25, y: 0.1 })).rejects.toThrow(
-      "outside the visible part of element 1",
-    );
 
-    // A position at the center is zoomed on where it is: a drag of no length
+    // A position at the center stays where it is: a drag of no length
     // would be a click.
     mouse.move.mockClear();
     mouse.down.mockClear();
-    await driver.zoom(1, "in", { x: 0.5, y: 0.67 });
+    await driver.panTo(1, { x: 0.5, y: 0.5 });
     expect(mouse.down).not.toHaveBeenCalled();
-    expect(mouse.move.mock.calls).toEqual([[500, 400]]);
+    expect(mouse.move).not.toHaveBeenCalled();
 
     // When something covers the halfway point, the drag starts on the place.
     mouse.move.mockClear();
     onTop.mockResolvedValueOnce(false);
-    await driver.zoom(1, "in", { x: 0.25, y: 0.5 });
+    await driver.panTo(1, { x: 0.25, y: 0.25 });
     expect(mouse.move.mock.calls).toEqual([
-      [250, 300],
+      [300, 300],
       [500, 400, { steps: 10 }],
-      [500, 400],
     ]);
 
     // When something covers the place as well, the map can't be dragged.
     onTop.mockResolvedValue(false);
-    await expect(driver.zoom(1, "in", { x: 0.25, y: 0.5 })).rejects.toThrow(
+    await expect(driver.panTo(1, { x: 0.25, y: 0.5 })).rejects.toThrow(
       "Something covers element 1",
     );
     // A pin is not dragged by itself, as pressing it would click it.
     onTop.mockReset().mockResolvedValueOnce(false).mockResolvedValue(true);
-    await expect(driver.zoom(1, "in", { id: 2 })).rejects.toThrow(
+    await expect(driver.panTo(1, { id: 2 })).rejects.toThrow(
       "Something covers element 1",
     );
+
+    // A pin outside the visible part of the map is dragged closer, across the
+    // center, until one more drag brings it to the center.
+    onTop.mockReset().mockResolvedValue(true);
+    const pin = {
+      boundingBox: vi
+        .fn()
+        .mockResolvedValueOnce({ x: 2000, y: 400, width: 0, height: 0 })
+        .mockResolvedValueOnce({ x: 1360, y: 400, width: 0, height: 0 })
+        .mockResolvedValueOnce({ x: 720, y: 400, width: 0, height: 0 }),
+    };
+    vi.spyOn(driver, "findElement").mockImplementation(
+      async (id) => (id === 3 ? pin : element) as unknown as Locator,
+    );
+    mouse.move.mockClear();
+    await driver.panTo(1, { id: 3 });
+    expect(mouse.move.mock.calls).toEqual([
+      [820, 400],
+      [180, 400, { steps: 10 }],
+      [820, 400],
+      [180, 400, { steps: 10 }],
+      [610, 400],
+      [390, 400, { steps: 10 }],
+    ]);
+
+    // A zoom on a place drags it to the center, then zooms on the center.
+    mouse.move.mockClear();
+    mouse.wheel.mockClear();
+    await driver.zoom(1, "in", { x: 0.25, y: 0.25 });
+    expect(mouse.move.mock.calls).toEqual([
+      [400, 350],
+      [600, 450, { steps: 10 }],
+      [500, 400],
+    ]);
+    expect(mouse.wheel).toHaveBeenCalledTimes(ZoomTool.WHEEL_STEPS);
   });
 
   it("wheels over the middle of the visible scroll area", async () => {

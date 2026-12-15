@@ -221,6 +221,10 @@ export namespace Tracer {
       Attrs: SpansDriverAttrs;
     };
 
+    "driver.pan_to": {
+      Attrs: SpansDriverAttrs;
+    };
+
     "driver.zoom": {
       Attrs: SpansDriverAttrs;
     };

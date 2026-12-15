@@ -8,6 +8,7 @@ import {
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -34,6 +35,7 @@ const MCPS_DO_TOOLS = [
   NavigateBackTool,
   NavigateToUrlTool,
   PanInDirectionTool,
+  PanToTool,
   PressKeyTool,
   PrintToPdfTool,
   ScrollInDirectionTool,
@@ -72,7 +74,7 @@ export const doMcpTool = McpTool.define("do", {
     "Set vision=true to use a screenshot alongside the accessibility tree when controls are distinguishable by appearance. " +
     "IMPORTANT: Each call operates on the CURRENT PAGE state only. For multi-page workflows, issue separate calls (e.g., first 'navigate to URL', then 'search for X' as a separate call after page loads). " +
     "On web pages, Alumnium can interact with elements outside the viewport. On native apps, use scroll in direction to reveal controls missing from the current accessibility tree. " +
-    "To move or zoom a map on a web page, use pan in direction and zoom: scrolling a map zooms it. For a place on a map that is not an element, such as a city, set vision=true and ask for one zoom per call, e.g. 'zoom in on Los Angeles on the map', repeating until the map is close enough. If the place leaves the view, ask to zoom out on the map, then zoom in on the place again. " +
+    "To move or zoom a map on a web page, use pan in direction, pan to and zoom: scrolling a map zooms it. To zoom on a pin or a place, name it in every zoom call, one zoom per call: 'zoom in on the map at Los Angeles', repeated until the map is close enough. Don't ask to click the map's zoom buttons for that: they zoom on the center of the map and lose the place. Set vision=true to zoom on or pan to a place that is not an element, such as a city. Pan to a pin or a place by its name, not by a direction: a pin can be outside the visible map. If a place leaves the view, ask to zoom out on the map, then pan to it again. " +
     McpParams.DESCRIPTION,
 
   inputSchema: z.object({

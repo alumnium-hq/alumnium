@@ -8,6 +8,7 @@ export * from "./HoverTool.ts";
 export * from "./NavigateBackTool.ts";
 export * from "./NavigateToUrlTool.ts";
 export * from "./PanInDirectionTool.ts";
+export * from "./PanToTool.ts";
 export * from "./PressKeyTool.ts";
 export * from "./PrintToPdfTool.ts";
 export * from "./ScrollInDirectionTool.ts";

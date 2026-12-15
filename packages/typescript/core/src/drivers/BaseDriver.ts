@@ -5,6 +5,7 @@ import { NavigationPolicy } from "../NavigationPolicy.ts";
 import { Telemetry } from "../telemetry/Telemetry.ts";
 import type { ToolClass } from "../tools/BaseTool.ts";
 import type { PanInDirectionTool } from "../tools/PanInDirectionTool.ts";
+import type { PanToTool } from "../tools/PanToTool.ts";
 import type { ScrollInDirectionTool } from "../tools/ScrollInDirectionTool.ts";
 import type { ZoomTool } from "../tools/ZoomTool.ts";
 import { TreeDevDrill } from "../tree/dev/TreeDevDrill.ts";
@@ -88,10 +89,11 @@ export abstract class BaseDriver<TElement = unknown> {
     direction: PanInDirectionTool.Direction,
     amount?: number,
   ): Promise<void>;
+  abstract panTo(id: number, target: PanToTool.Target): Promise<void>;
   abstract zoom(
     id: number,
     direction: ZoomTool.Direction,
-    target?: ZoomTool.Target,
+    target?: PanToTool.Target,
   ): Promise<void>;
   abstract executeScript(script: string): Promise<void>;
   abstract switchToNextTab(): Promise<void>;

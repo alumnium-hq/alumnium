@@ -181,6 +181,10 @@ export class XcodeDriver extends BaseDriver<never> {
     throw new Error("Panning in direction is not supported for this driver");
   }
 
+  async panTo(): Promise<void> {
+    throw new Error("Panning to a target is not supported for this driver");
+  }
+
   async zoom(): Promise<void> {
     throw new Error("Zooming is not supported for this driver");
   }

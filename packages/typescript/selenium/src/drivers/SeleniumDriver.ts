@@ -280,16 +280,13 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     await this.driver.sleep(PanInDirectionTool.SETTLE_DELAY);
   }
 
+  async panTo(): Promise<void> {
+    throw new Error("Panning to a target is not supported for this driver");
+  }
+
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(
-    id: number,
-    direction: ZoomTool.Direction,
-    target?: ZoomTool.Target,
-  ): Promise<void> {
-    // Bringing a target to the center is not supported here yet, so a zoom on
-    // a target is a zoom on the center of the map, as it is without one.
-    void target;
+  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
