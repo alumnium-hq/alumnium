@@ -14,6 +14,7 @@ RULES:
 - Focus on user-visible content, not structural/footer/navigation chrome
 - Group related changes together instead of listing each element
 - Use specific labels only for key interactive elements
+- When screenshots from before and after are given, also say what changed on screen that the diff does not show, such as the area a map or canvas shows now and how it moved or zoomed. If the screenshots look the same, say that nothing visibly changed
 
 EXAMPLES:
 

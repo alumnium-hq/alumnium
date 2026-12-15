@@ -250,6 +250,8 @@ export class HttpClient extends Client {
       beforeUrl,
       afterAccessibilityTree,
       afterUrl,
+      beforeScreenshot,
+      afterScreenshot,
       app,
       cache,
     } = props;
@@ -257,8 +259,13 @@ export class HttpClient extends Client {
       before: {
         accessibility_tree: beforeAccessibilityTree,
         url: beforeUrl,
+        screenshot: beforeScreenshot,
       },
-      after: { accessibility_tree: afterAccessibilityTree, url: afterUrl },
+      after: {
+        accessibility_tree: afterAccessibilityTree,
+        url: afterUrl,
+        screenshot: afterScreenshot,
+      },
       app,
       cache,
     };

@@ -564,6 +564,26 @@ describe("serverApp", () => {
       expect(ChangesAnalyzerAgent.prototype.invoke).toHaveBeenCalledWith(
         expect.any(String),
         expected,
+        undefined,
+      );
+    });
+
+    it("passes screenshots to the changes analyzer", async () => {
+      const sessionId = await createSession();
+      const state = { accessibility_tree: sampleAccessibilityTree, url: "" };
+      const response = await serverApp.handle(
+        createRequest("POST", `/sessions/${sessionId}/changes`, {
+          app: "test",
+          before: { ...state, screenshot: "before" },
+          after: { ...state, screenshot: "after" },
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(ChangesAnalyzerAgent.prototype.invoke).toHaveBeenCalledWith(
+        expect.any(String),
+        true,
+        { before: "before", after: "after" },
       );
     });
 

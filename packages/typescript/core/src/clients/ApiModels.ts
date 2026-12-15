@@ -135,6 +135,7 @@ export interface PurgeLayerRequest {
 export interface ChangeState {
   accessibility_tree: string;
   url: string;
+  screenshot?: string | undefined;
 }
 
 export interface ChangesRequest {

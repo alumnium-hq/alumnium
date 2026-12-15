@@ -155,12 +155,15 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
         : null;
       const beforeUrl = this.changeAnalysis ? await this.driver.url() : null;
       const beforeDownloads = this.driver.downloads.copy();
+      const beforeScreenshot = options.vision
+        ? await this.driver.screenshot()
+        : undefined;
       const { explanation, steps } = await this.client.planActions({
         goal,
         params: options.params,
         accessibilityTree: await initialAccessibilityTree.toStr(),
         app,
-        screenshot: options.vision ? await this.driver.screenshot() : undefined,
+        screenshot: beforeScreenshot,
         cache: options.cache,
       });
 
@@ -215,6 +218,10 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
             await this.driver.getAccessibilityTree()
           ).toStr(),
           afterUrl: await this.driver.url(),
+          beforeScreenshot,
+          afterScreenshot: beforeScreenshot
+            ? await this.driver.screenshot()
+            : undefined,
           app,
           cache: options.cache,
         });

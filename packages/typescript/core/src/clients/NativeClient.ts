@@ -241,6 +241,8 @@ export class NativeClient extends Client {
       beforeUrl,
       afterAccessibilityTree,
       afterUrl,
+      beforeScreenshot,
+      afterScreenshot,
       app,
       cache,
     } = props;
@@ -269,6 +271,9 @@ export class NativeClient extends Client {
     analysis += await session.changesAnalyzerAgent.invoke(
       diff.compute(),
       cache,
+      beforeScreenshot && afterScreenshot
+        ? { before: beforeScreenshot, after: afterScreenshot }
+        : undefined,
     );
     return analysis;
   }
