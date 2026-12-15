@@ -7,7 +7,7 @@ const DIRECTIONS = ["in", "out"] as const;
 
 export class ZoomTool extends BaseTool {
   static description =
-    "Zoom a map or other zoomable canvas in or out, like a pinch. Use it for any request to zoom a map, also by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom, and don't click the map's own zoom buttons unless asked to click them, as they zoom on the center and lose the place. To zoom on a pin or marker, give its ID as target_id, also when the pin is outside the visible part of the map. To zoom on a place that is not an element, such as a city, give its position inside the map as x and y, read from the screenshot. The pin or place is brought to the center of the map first. Without a target the map zooms on its center.";
+    "Zoom a map or other zoomable canvas in or out, like a pinch. Use it for any request to zoom a map, also by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom, and don't click the map's own zoom buttons unless asked to click them, as they zoom on the center and lose the place. To zoom on a pin or marker, give its ID as target_id, also when the pin is outside the visible part of the map. To zoom on a place that is not an element, such as a city, give its position inside the map as x and y, read from the screenshot. Without a target the map zooms on its center.";
   static fields: FieldMetadata[] = [
     field({
       name: "id",
@@ -21,27 +21,7 @@ export class ZoomTool extends BaseTool {
       description: "Zoom in to see more detail, or out to see a larger area.",
       enum: DIRECTIONS,
     }),
-    field({
-      name: "target_id",
-      type: "integer",
-      description:
-        "Identifier (ID) of a pin or marker inside the map to zoom on.",
-      required: false,
-    }),
-    field({
-      name: "x",
-      type: "number",
-      description:
-        "Horizontal position of the place to zoom on inside the map, from 0 (the map's left edge) to 1 (its right edge), not inside the whole screenshot. Point at the place itself, not at its label. Needs y and a screenshot.",
-      required: false,
-    }),
-    field({
-      name: "y",
-      type: "number",
-      description:
-        "Vertical position of the place to zoom on inside the map, from 0 (the map's top edge) to 1 (its bottom edge), not inside the whole screenshot. Needs x.",
-      required: false,
-    }),
+    ...PanToTool.targetFields,
   ];
 
   /**
@@ -87,13 +67,9 @@ export class ZoomTool extends BaseTool {
   direction: ZoomTool.Direction;
   target: PanToTool.Target | undefined;
 
-  constructor(args: {
-    id: number;
-    direction: ZoomTool.Direction;
-    target_id?: number | null;
-    x?: number | null;
-    y?: number | null;
-  }) {
+  constructor(
+    args: { id: number; direction: ZoomTool.Direction } & PanToTool.TargetArgs,
+  ) {
     super();
     this.id = args.id;
     this.direction = args.direction;

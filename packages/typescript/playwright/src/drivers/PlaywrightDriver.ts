@@ -541,12 +541,15 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   }
 
   /** Calls a page script, given as a function expression, on an element. */
-  async #call<T>(script: string, element: Locator): Promise<T> {
+  async #call<T>(script: string, element: Locator, arg?: unknown): Promise<T> {
     const handle = (await element.evaluateHandle(script)) as JSHandle<
-      (target: unknown) => T
+      (target: unknown, arg: unknown) => T
     >;
     try {
-      return await element.evaluate((target, fn) => fn(target), handle);
+      return await element.evaluate(
+        (target, [fn, value]) => fn(target, value),
+        [handle, arg] as const,
+      );
     } finally {
       await handle.dispose();
     }
@@ -576,49 +579,38 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   @span("driver.pan_to", BaseDriver.spanAttrs)
   @stateful
   async panTo(id: number, target: PanToTool.Target): Promise<void> {
-    // A position read from a screenshot is a part of the map as it was shown
-    // there: don't scroll the element then, as more of it could come on screen.
-    const box = await this.#visibleBox(id, !("x" in target));
+    // A position is a part of the map as the screenshot showed it, so the
+    // map is not scrolled then: more of it could come on screen.
+    const box = await this.#visibleBox(id, "id" in target);
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    // A pin can be outside the visible part of the map: a drag has to start
-    // and end inside it, so the pin is brought closer one drag at a time.
+    // A drag starts and ends inside the map, so a pin that is far outside it
+    // is brought closer one drag at a time.
     for (let drags = 0; drags < PanToTool.MAX_DRAGS; drags++) {
       const point = await this.#targetPoint(box, target);
       const offset = { x: center.x - point.x, y: center.y - point.y };
-      // A target that is at the center already stays where it is: a drag of
-      // no length would be a click on it.
+      // A drag of no length would be a click.
       if (Math.hypot(offset.x, offset.y) <= PanToTool.CENTERED_DISTANCE) return;
       const scale = Math.min(
         1,
         (box.width * PanToTool.MAX_DRAG) / Math.abs(offset.x),
         (box.height * PanToTool.MAX_DRAG) / Math.abs(offset.y),
       );
-      if (scale < 1) {
-        // The target is too far for one drag: drag across the center, or
-        // half as far when something covers the map where that would start.
-        const step = { x: offset.x * scale, y: offset.y * scale };
-        const across = { x: center.x - step.x / 2, y: center.y - step.y / 2 };
-        const start = await this.#dragStart(id, [
-          across,
-          { x: center.x - step.x / 4, y: center.y - step.y / 4 },
-        ]);
-        const half = start === across ? 1 : 0.5;
-        await this.#drag(start, {
-          x: start.x + step.x * half,
-          y: start.y + step.y * half,
-        });
-        continue;
-      }
-      // Starting halfway makes the drag also end inside the element. A
-      // position can be dragged from where it is, when something covers the
-      // halfway point: a pin can't, as pressing it would click it.
-      const halfway = { x: point.x + offset.x / 2, y: point.y + offset.y / 2 };
-      const start = await this.#dragStart(
-        id,
-        "id" in target ? [halfway] : [halfway, point],
-      );
-      await this.#drag(start, { x: start.x + offset.x, y: start.y + offset.y });
-      return;
+      const step = { x: offset.x * scale, y: offset.y * scale };
+      // Drag across the center. When something covers the map there: a far
+      // target is dragged half as far, a position from where it is, and a
+      // pin not at all, as pressing it would click it.
+      const across = { x: center.x - step.x / 2, y: center.y - step.y / 2 };
+      const near = { x: center.x - step.x / 4, y: center.y - step.y / 4 };
+      const start = await this.#dragStart(id, [
+        across,
+        ...(scale < 1 ? [near] : "id" in target ? [] : [point]),
+      ]);
+      const part = start === near ? 0.5 : 1;
+      await this.#drag(start, {
+        x: start.x + step.x * part,
+        y: start.y + step.y * part,
+      });
+      if (scale === 1) return;
     }
     throw new Error(
       `The target is too far from the visible part of element ${id} to drag it into view. Zoom out on element ${id}, then pan to the target again.`,
@@ -632,15 +624,13 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     direction: ZoomTool.Direction,
     target?: PanToTool.Target,
   ): Promise<void> {
-    // Maps zoom on their center when asked to by a button or a key, and a
-    // target that is off it moves twice as far from it with every level. So
-    // the target is dragged to the center first, every time.
+    // A target that is off the center moves twice as far from it with every
+    // level, so it is dragged to the center first.
     if (target) await this.panTo(id, target);
     const box = await this.#visibleBox(id);
-    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
     // even when they leave the plain wheel to the page.
-    await this.page.mouse.move(point.x, point.y);
+    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await this.page.evaluate(ZoomTool.WHEEL_PROBE);
     await this.page.keyboard.down("Control");
     try {
@@ -657,68 +647,6 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     await this.page.waitForTimeout(ZoomTool.SETTLE_DELAY);
   }
 
-  /**
-   * Where the target is on screen. A pin can be anywhere, also outside the
-   * visible part of the element: a position is a part of that visible part.
-   */
-  async #targetPoint(
-    box: { x: number; y: number; width: number; height: number },
-    target: PanToTool.Target,
-  ): Promise<{ x: number; y: number }> {
-    if ("id" in target) {
-      const rect = await (await this.findElement(target.id)).boundingBox();
-      if (!rect) throw new Error("The target to pan to is not visible");
-      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    }
-    return {
-      x: box.x + target.x * box.width,
-      y: box.y + target.y * box.height,
-    };
-  }
-
-  /**
-   * The first of the points where the element is on top, to start a drag from.
-   * A drag that starts on something that covers the element, such as a search
-   * box over a map, would not move it.
-   */
-  async #dragStart(
-    id: number,
-    points: { x: number; y: number }[],
-  ): Promise<{ x: number; y: number }> {
-    const element = await this.findElement(id);
-    const box = await element.boundingBox();
-    if (!box) throw new Error(`Element ${id} is not visible`);
-    // Points are measured from the element, as it can be inside a frame. The
-    // element can be a layer of the map, next to the layers that are dragged:
-    // the map is then the outermost parent that has the same box.
-    const isOnTop = (await element.evaluateHandle(
-      "(element, { x, y }) => { const rect = element.getBoundingClientRect(); const hit = element.getRootNode().elementFromPoint(rect.left + x, rect.top + y); let map = element; for (let parent = map.parentElement; parent && parent !== element.ownerDocument.body; parent = parent.parentElement) { const outer = parent.getBoundingClientRect(); if (Math.abs(outer.left - rect.left) > 1 || Math.abs(outer.top - rect.top) > 1 || Math.abs(outer.width - rect.width) > 1 || Math.abs(outer.height - rect.height) > 1) break; map = parent; } return map.contains(hit); }",
-    )) as JSHandle<(target: unknown, at: { x: number; y: number }) => boolean>;
-    try {
-      for (const point of points) {
-        const onTop = await element.evaluate(
-          (target, [fn, at]) => fn(target, at),
-          [isOnTop, { x: point.x - box.x, y: point.y - box.y }] as const,
-        );
-        if (onTop) return point;
-      }
-    } finally {
-      await isOnTop.dispose();
-    }
-    throw new Error(
-      `Something covers element ${id} where it would be dragged to bring the target to its center. Pan element ${id} in a direction to bring the target closer to its center first.`,
-    );
-  }
-
-  async #viewport(): Promise<{ width: number; height: number }> {
-    return (
-      this.page.viewportSize() ??
-      (await this.page.evaluate<{ width: number; height: number }>(
-        "({ width: innerWidth, height: innerHeight })",
-      ))
-    );
-  }
-
   /** The part of the element that is on screen, in page viewport coordinates. */
   async #visibleBox(
     id: number,
@@ -728,13 +656,61 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     if (scroll) await this.#scrollElementIfNeeded(element);
     const box = await element.boundingBox();
     if (!box) throw new Error(`Element ${id} is not visible`);
-    const viewport = await this.#viewport();
+    const viewport =
+      this.page.viewportSize() ??
+      (await this.page.evaluate<{ width: number; height: number }>(
+        "({ width: innerWidth, height: innerHeight })",
+      ));
     const x = Math.max(box.x, 0);
     const y = Math.max(box.y, 0);
     const width = Math.min(box.x + box.width, viewport.width) - x;
     const height = Math.min(box.y + box.height, viewport.height) - y;
     if (width <= 0 || height <= 0) throw new Error("Map has no visible area");
     return { x, y, width, height };
+  }
+
+  /** Where the target is on screen: a pin can be outside the visible box. */
+  async #targetPoint(
+    box: { x: number; y: number; width: number; height: number },
+    target: PanToTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    if ("x" in target) {
+      return {
+        x: box.x + target.x * box.width,
+        y: box.y + target.y * box.height,
+      };
+    }
+    const rect = await (await this.findElement(target.id)).boundingBox();
+    if (!rect) throw new Error("The target to pan to is not visible");
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  }
+
+  /**
+   * The first of the points where the element is on top. A drag that starts
+   * on something that covers it, such as a search box over a map, would not
+   * move it.
+   */
+  async #dragStart(
+    id: number,
+    points: { x: number; y: number }[],
+  ): Promise<{ x: number; y: number }> {
+    const element = await this.findElement(id);
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`Element ${id} is not visible`);
+    for (const point of points) {
+      // Points are measured from the element, as it can be inside a frame.
+      // It can be one layer of the map: the map is then the outermost parent
+      // with the same box.
+      const onTop = await this.#call<boolean>(
+        "(element, { x, y }) => { const rect = element.getBoundingClientRect(); const hit = element.getRootNode().elementFromPoint(rect.left + x, rect.top + y); let map = element; for (let parent = map.parentElement; parent && parent !== element.ownerDocument.body; parent = parent.parentElement) { const outer = parent.getBoundingClientRect(); if (Math.abs(outer.left - rect.left) > 1 || Math.abs(outer.top - rect.top) > 1 || Math.abs(outer.width - rect.width) > 1 || Math.abs(outer.height - rect.height) > 1) break; map = parent; } return map.contains(hit); }",
+        element,
+        { x: point.x - box.x, y: point.y - box.y },
+      );
+      if (onTop) return point;
+    }
+    throw new Error(
+      `Something covers element ${id} where it would be dragged to bring the target to its center. Pan element ${id} in a direction to bring the target closer to its center first.`,
+    );
   }
 
   @span("driver.screenshot", BaseDriver.spanAttrs)

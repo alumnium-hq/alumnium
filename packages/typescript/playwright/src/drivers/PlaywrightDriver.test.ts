@@ -193,45 +193,6 @@ describe("PlaywrightDriver", () => {
     expect(driver.page).toBe(page);
   });
 
-  it("does not click an element that its container cuts off", async () => {
-    const context = {
-      addInitScript: vi.fn(),
-      newCDPSession: vi.fn(async () => ({
-        send: vi.fn(async () => ({})),
-        on: vi.fn(),
-        detach: vi.fn(),
-      })),
-      on: vi.fn(),
-      waitForEvent: vi.fn(),
-    };
-    const frame = {};
-    const page = {
-      on: vi.fn(),
-      context: () => context,
-      mainFrame: () => frame,
-      frames: () => [frame],
-      waitForTimeout: vi.fn(),
-      isClosed: () => false,
-    };
-    // A pin that the map has panned away from, right of its visible part.
-    const element = {
-      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
-      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
-        arg ? "right" : "DIV",
-      ),
-      click: vi.fn(),
-    };
-    const driver = new ClickTestPlaywrightDriver(
-      page as unknown as Page,
-      element as unknown as Locator,
-    );
-
-    await expect(driver.click(1)).rejects.toThrow(
-      "it is out of view, right of the visible part of its container",
-    );
-    expect(element.click).not.toHaveBeenCalled();
-  });
-
   it("clicks an element without a size at its position", async () => {
     const context = {
       addInitScript: vi.fn(),
@@ -255,10 +216,13 @@ describe("PlaywrightDriver", () => {
     };
     // A map pin: no size of its own, with a label drawn around its position.
     const refused = new Error("Element is outside of the viewport");
-    const element = (box: { width: number; height: number }) => ({
+    const element = (
+      box: { width: number; height: number },
+      clippedSide: string | null = null,
+    ) => ({
       evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
       evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
-        arg ? null : "GMP-ADVANCED-MARKER",
+        arg ? clippedSide : "GMP-ADVANCED-MARKER",
       ),
       boundingBox: vi.fn(async () => ({ x: 400, y: 300, ...box })),
       click: vi.fn(async () => {
@@ -279,6 +243,13 @@ describe("PlaywrightDriver", () => {
       refused,
     );
     expect(page.mouse.click).toHaveBeenCalledOnce();
+
+    // A pin that the map has panned away from is not clicked at all.
+    const clipped = element({ width: 0, height: 0 }, "right");
+    await expect(click(clipped)).rejects.toThrow(
+      "it is out of view, right of the visible part of its container",
+    );
+    expect(clipped.click).not.toHaveBeenCalled();
   });
 
   it("serializes AX nodes without fetching DOM metadata", async () => {
@@ -458,8 +429,7 @@ describe("PlaywrightDriver", () => {
       [500, 360, { steps: 10 }],
     ]);
 
-    // A position is a part of the visible part of the map. It is dragged to
-    // the center of the map.
+    // A position, as a part of the visible map, is dragged to its center.
     mouse.move.mockClear();
     await driver.panTo(1, { x: 0.25, y: 0.25 });
     expect(mouse.move.mock.calls).toEqual([
@@ -471,8 +441,7 @@ describe("PlaywrightDriver", () => {
       { x: 300, y: 150 },
     ]);
 
-    // A position at the center stays where it is: a drag of no length
-    // would be a click.
+    // A position at the center stays: a drag of no length would be a click.
     mouse.move.mockClear();
     mouse.down.mockClear();
     await driver.panTo(1, { x: 0.5, y: 0.5 });
@@ -499,8 +468,7 @@ describe("PlaywrightDriver", () => {
       "Something covers element 1",
     );
 
-    // A pin outside the visible part of the map is dragged closer, across the
-    // center, until one more drag brings it to the center.
+    // A pin far outside the visible map is brought closer drag by drag.
     onTop.mockReset().mockResolvedValue(true);
     const pin = {
       boundingBox: vi
