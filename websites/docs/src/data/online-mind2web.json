@@ -1,0 +1,55 @@
+{
+  "onlineMind2Web": [
+    {
+      "rank": 1,
+      "systemName": "Alumnium",
+      "organization": "Alumnium",
+      "scoreDisplay": "96.0%",
+      "scoreValue": 96.0,
+      "sourceUrl": "https://alumnium.ai/blog/online-mind2web-benchmark/",
+      "isNew": true
+    },
+    {
+      "rank": 2,
+      "systemName": "Hark",
+      "organization": "Hark",
+      "scoreDisplay": "95.3%",
+      "scoreValue": 95.3
+    },
+    {
+      "rank": 3,
+      "systemName": "ACT-2",
+      "organization": "Enhans",
+      "scoreDisplay": "92.3%",
+      "scoreValue": 92.3
+    },
+    {
+      "rank": 4,
+      "systemName": "Navigator n1.5",
+      "organization": "Yutori",
+      "scoreDisplay": "87.9%",
+      "scoreValue": 87.9
+    },
+    {
+      "rank": 5,
+      "systemName": "Webwright",
+      "organization": "Microsoft",
+      "scoreDisplay": "86.7%",
+      "scoreValue": 86.7
+    },
+    {
+      "rank": 6,
+      "systemName": "MolmoWeb2",
+      "organization": "Allen AI",
+      "scoreDisplay": "75.3%",
+      "scoreValue": 75.3
+    },
+    {
+      "rank": 7,
+      "systemName": "Operator",
+      "organization": "OpenAI",
+      "scoreDisplay": "58.3%",
+      "scoreValue": 58.3
+    }
+  ]
+}

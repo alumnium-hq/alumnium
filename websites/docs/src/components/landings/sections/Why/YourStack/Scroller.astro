@@ -115,7 +115,8 @@ type LogoEntry = [path: string, module: LogoModule];
   }
 
   .marquee {
-    flex: 0 0 calc(var(--scroller-logo-size) * 1.5);
+    flex: none;
+    width: calc(var(--scroller-logo-size) * 1.5);
     height: var(--scroller-height);
     overflow: hidden;
     position: relative;

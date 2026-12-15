@@ -243,14 +243,19 @@ const sections = {
       headline: "State-of-the-Art Performance",
 
       subheadline:
-        "Claude Code with Alumnium MCP achieved a 98.5% pass rate across 610 tasks.",
+        "Alumnium tops Online-Mind2Web with 96% and WebVoyager with 98.5%.",
 
       copy: txt`
-        Claude Code with Alumnium MCP successfully completed 98.5% out of 610 tasks in the
-        WebVoyager browser-agent benchmark. The result shows how high-level Alumnium tools can keep a general-purpose agent focused while Alumnium handles browser interaction details.
+        With Alumnium MCP as its only browser tool, Codex completed 288 of 300 tasks across 136 live websites in the
+        Online-Mind2Web benchmark, and Claude Code completed 98.5% of 610 tasks in WebVoyager. The results show how high-level Alumnium tools can keep a general-purpose agent focused while Alumnium handles browser interaction details.
 
-        [Read more about the WebVoyager benchmark results](/blog/webvoyager-benchmark/).
+        Read more about the [Online-Mind2Web](/blog/online-mind2web-benchmark/) and [WebVoyager](/blog/webvoyager-benchmark/) benchmark results.
       `,
+
+      tabs: {
+        onlineMind2Web: "Online-Mind2Web",
+        webvoyager: "WebVoyager",
+      },
 
       leaderboardBy: "by",
 
@@ -1988,10 +1993,10 @@ const sections = {
 export const ttLandings = {
   banners: {
     sota: {
-      href: "/blog/release-0240/",
+      href: "/blog/online-mind2web-benchmark/",
 
       headline: langs({
-        en: "v0.24 with Firefox and Xcode",
+        en: "Top Score of 96% on Online-Mind2Web",
       }),
     },
   },

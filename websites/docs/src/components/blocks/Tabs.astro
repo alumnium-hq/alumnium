@@ -314,6 +314,18 @@ const active = activeProp ?? contentItems[0]?.id;
   }
 
   .tabs-wrapper.is-links {
+    & .tabs {
+      @apply flex flex-wrap gap-x-5 gap-y-2 items-center border-b border-accent-700 mb-5;
+    }
+
+    & .tab {
+      @apply font-mono text-xs leading-none capsize uppercase py-2 -mb-px border-b border-transparent no-underline;
+
+      &.is-active {
+        @apply border-accent-400;
+      }
+    }
+
     & .tab {
       &:not(.is-active) {
         @apply text-accent-500;

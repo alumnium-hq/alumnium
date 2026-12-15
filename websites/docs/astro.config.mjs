@@ -2,7 +2,11 @@ import cloudflare from "@astrojs/cloudflare";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, sharpImageService } from "astro/config";
+import {
+  defineConfig,
+  passthroughImageService,
+  sharpImageService,
+} from "astro/config";
 
 // https://astro.build/config
 export default defineConfig({
@@ -160,6 +164,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Benchmarks",
+          slug: "docs/benchmarks",
+        },
+        {
           label: "Reference",
           slug: "docs/reference",
         },
@@ -180,6 +188,23 @@ export default defineConfig({
       },
     }),
     sitemap({}),
+    // In dev, the Cloudflare adapter serves `/_image` through the Images
+    // binding, which rejects SVGs ("Unsupported format: svg"). Serve images
+    // unoptimized in dev instead; builds still optimize at compile time.
+    {
+      name: "dev-image-passthrough",
+      hooks: {
+        "astro:config:setup": ({ command, updateConfig }) => {
+          if (command === "dev")
+            updateConfig({
+              image: {
+                service: passthroughImageService(),
+                endpoint: { entrypoint: "astro/assets/endpoint/generic" },
+              },
+            });
+        },
+      },
+    },
   ],
 
   vite: {

@@ -1,0 +1,84 @@
+---
+import type { SvgComponent } from "astro/types";
+import AlumniumLogo from "../../../../assets/favicon-mono.svg";
+import BrowserUseLogo from "../../../../assets/logos/browser-agent-browser-use-mono.svg";
+import OpenAiLogo from "../../../../assets/logos/ai-openai-mono.svg";
+import AnthropicLogo from "../../../../assets/logos/ai-claude-mono.svg";
+import GoogleLogo from "../../../../assets/logos/company-google-mono.svg";
+import ZaiLogo from "../../../../assets/logos/company-zai-mono.svg";
+import MicrosoftLogo from "../../../../assets/logos/company-microsoft-mono.svg";
+import HarkLogo from "../../../../assets/logos/company-hark-mono.svg";
+import EnhansLogo from "../../../../assets/logos/company-enhans-mono.svg";
+import Ai2Logo from "../../../../assets/logos/company-ai2-mono.svg";
+
+export interface LeaderboardEntry {
+  rank: number;
+  systemName: string;
+  organization: string;
+  scoreDisplay: string;
+  scoreValue: number;
+}
+
+export interface Props {
+  entries: LeaderboardEntry[];
+  renames?: Record<string, string>;
+}
+
+const { entries, renames = {} } = Astro.props;
+
+const logosMap: Record<string, SvgComponent & ImageMetadata> = {
+  Alumnium: AlumniumLogo,
+  "Browser Use": BrowserUseLogo,
+  OpenAI: OpenAiLogo,
+  Google: GoogleLogo,
+  Anthropic: AnthropicLogo,
+  "Z.ai": ZaiLogo,
+  Microsoft: MicrosoftLogo,
+  Hark: HarkLogo,
+  Enhans: EnhansLogo,
+  "Allen AI": Ai2Logo,
+};
+---
+
+<div class="flex flex-col gap-4">
+  {
+    entries.map((entry) => {
+      const sota = entry.rank === 1;
+      const Logo = logosMap[entry.organization];
+      return (
+        <div class:list={["flex flex-col gap-2 font-mono", sota && "font-bold"]}>
+          <div class="flex gap-2 items-center justify-between">
+            <div
+              class:list={[
+                "leading-none text-sm font-medium capsize",
+                sota ? "text-accent-100 font-bold" : "text-accent-300",
+              ]}
+            >
+              <span class="text-accent-500">#{entry.rank}</span>{" "}
+              {renames[entry.systemName] || entry.systemName}
+            </div>
+
+            <div class="flex items-center gap-2 text-accent-400 leading-none text-sm">
+              {Logo && <Logo class="size-[1em] opacity-60" />}
+              <span class="leading-none capsize">{entry.organization}</span>
+            </div>
+          </div>
+
+          <div class="relative bg-accent-600/30 rounded-xl px-3 py-2 overflow-hidden">
+            <div
+              class:list={[
+                "absolute left-0 top-0 bottom-0",
+                sota ? "bg-accent-600" : "bg-accent-600/60",
+              ]}
+              style={{ width: `${entry.scoreValue}%` }}
+            />
+
+            <div class="leading-none text-sm relative capsize">
+              {entry.scoreDisplay}
+            </div>
+          </div>
+        </div>
+      );
+    })
+  }
+</div>

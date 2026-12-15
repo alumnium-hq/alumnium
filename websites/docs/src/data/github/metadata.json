@@ -1,10 +1,10 @@
 {
-  "stars": 1022,
+  "stars": 1031,
   "contributors": [
     {
       "username": "p0deje",
       "avatarUrl": "https://avatars.githubusercontent.com/u/665846?v=4",
-      "contributions": 895
+      "contributions": 921
     },
     {
       "username": "kossnocorp",
@@ -32,6 +32,11 @@
       "contributions": 12
     },
     {
+      "username": "billzzheng",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/47043849?v=4",
+      "contributions": 8
+    },
+    {
       "username": "rookieInTraining",
       "avatarUrl": "https://avatars.githubusercontent.com/u/820535?v=4",
       "contributions": 8
@@ -47,13 +52,18 @@
       "contributions": 4
     },
     {
+      "username": "jankretschmann",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/292878258?v=4",
+      "contributions": 4
+    },
+    {
       "username": "devin-ai-integration[bot]",
       "avatarUrl": "https://avatars.githubusercontent.com/in/811515?v=4",
       "contributions": 4
     },
     {
-      "username": "billzzheng",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/47043849?v=4",
+      "username": "sai-meyyappan",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/102989597?v=4",
       "contributions": 3
     },
     {
@@ -74,11 +84,6 @@
     {
       "username": "VinayakaMayura",
       "avatarUrl": "https://avatars.githubusercontent.com/u/4985886?v=4",
-      "contributions": 2
-    },
-    {
-      "username": "sai-meyyappan",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/102989597?v=4",
       "contributions": 2
     },
     {
@@ -144,11 +149,6 @@
     {
       "username": "ZahidMKhan",
       "avatarUrl": "https://avatars.githubusercontent.com/u/35687516?v=4",
-      "contributions": 1
-    },
-    {
-      "username": "jankretschmann",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/292878258?v=4",
       "contributions": 1
     }
   ],
@@ -1022,72 +1022,6 @@
         {
           "name": "alumnium-0.17.0.tar.gz.publish.attestation",
           "size": 9163
-        }
-      ]
-    },
-    {
-      "version": "0.16.0",
-      "latest": false,
-      "artifacts": [
-        {
-          "name": "alumnium-0.16.0-py3-none-any.whl",
-          "size": 185006
-        },
-        {
-          "name": "alumnium-0.16.0-py3-none-any.whl.publish.attestation",
-          "size": 9255
-        },
-        {
-          "name": "alumnium-0.16.0.tar.gz",
-          "size": 123862
-        },
-        {
-          "name": "alumnium-0.16.0.tar.gz.publish.attestation",
-          "size": 9286
-        }
-      ]
-    },
-    {
-      "version": "0.15.1",
-      "latest": false,
-      "artifacts": [
-        {
-          "name": "alumnium-0.15.1-py3-none-any.whl",
-          "size": 179186
-        },
-        {
-          "name": "alumnium-0.15.1-py3-none-any.whl.publish.attestation",
-          "size": 9461
-        },
-        {
-          "name": "alumnium-0.15.1.tar.gz",
-          "size": 122663
-        },
-        {
-          "name": "alumnium-0.15.1.tar.gz.publish.attestation",
-          "size": 9688
-        }
-      ]
-    },
-    {
-      "version": "0.15.0",
-      "latest": false,
-      "artifacts": [
-        {
-          "name": "alumnium-0.15.0-py3-none-any.whl",
-          "size": 179119
-        },
-        {
-          "name": "alumnium-0.15.0-py3-none-any.whl.publish.attestation",
-          "size": 9486
-        },
-        {
-          "name": "alumnium-0.15.0.tar.gz",
-          "size": 122596
-        },
-        {
-          "name": "alumnium-0.15.0.tar.gz.publish.attestation",
-          "size": 9431
         }
       ]
     }

@@ -1,5 +1,5 @@
 ---
-title: Alumnium
+title: Overview
 description: Alumnium enhances test automation with AI, simplifying browser interactions, reducing test updates, and integrating seamlessly with existing frameworks.
 ---
 

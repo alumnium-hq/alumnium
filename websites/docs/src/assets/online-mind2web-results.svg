@@ -1,0 +1,56 @@
+<svg viewBox="0 0 480 362" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">
+  <!-- Background -->
+  <rect width="480" height="362" rx="8" fill="#ffffff"/>
+
+  <!-- Horizontal grid lines (0%=y290, 25%=y222.5, 50%=y155, 75%=y87.5, 100%=y20) -->
+  <line x1="50" y1="20"    x2="460" y2="20"    stroke="#e5e7eb" stroke-width="1"/>
+  <line x1="50" y1="87.5"  x2="460" y2="87.5"  stroke="#e5e7eb" stroke-width="1"/>
+  <line x1="50" y1="155"   x2="460" y2="155"   stroke="#e5e7eb" stroke-width="1"/>
+  <line x1="50" y1="222.5" x2="460" y2="222.5" stroke="#e5e7eb" stroke-width="1"/>
+  <line x1="50" y1="290"   x2="460" y2="290"   stroke="#d1d5db" stroke-width="1"/>
+
+  <!-- Y-axis labels -->
+  <text x="44" y="24"    text-anchor="end" font-size="11" fill="#9ca3af">100%</text>
+  <text x="44" y="91.5"  text-anchor="end" font-size="11" fill="#9ca3af">75%</text>
+  <text x="44" y="159"   text-anchor="end" font-size="11" fill="#9ca3af">50%</text>
+  <text x="44" y="226.5" text-anchor="end" font-size="11" fill="#9ca3af">25%</text>
+  <text x="44" y="294"   text-anchor="end" font-size="11" fill="#9ca3af">0%</text>
+
+  <!-- Alumnium (96.0%, open-source) -->
+  <rect x="60"  y="30.8"  width="50" height="259.2" rx="3" fill="#0278ff"/>
+  <text x="85"  y="24.8"  text-anchor="middle" font-size="11" font-weight="700" fill="#0278ff">96.0%</text>
+
+  <!-- Hark (95.3%, proprietary) -->
+  <rect x="128" y="32.7"  width="50" height="257.3" rx="3" fill="#94a3b8"/>
+  <text x="153" y="26.7"  text-anchor="middle" font-size="11" fill="#6b7280">95.3%</text>
+
+  <!-- ACT-2 (92.3%, proprietary) -->
+  <rect x="196" y="40.8"  width="50" height="249.2" rx="3" fill="#94a3b8"/>
+  <text x="221" y="34.8"  text-anchor="middle" font-size="11" fill="#6b7280">92.3%</text>
+
+  <!-- Webwright (86.7%, open-source) -->
+  <rect x="264" y="55.9"  width="50" height="234.1" rx="3" fill="#93c5fd"/>
+  <text x="289" y="49.9"  text-anchor="middle" font-size="11" fill="#6b7280">86.7%</text>
+
+  <!-- MolmoWeb2 (75.3%, open-source) -->
+  <rect x="332" y="86.7"  width="50" height="203.3" rx="3" fill="#93c5fd"/>
+  <text x="357" y="80.7"  text-anchor="middle" font-size="11" fill="#6b7280">75.3%</text>
+
+  <!-- Operator (58.3%, proprietary) -->
+  <rect x="400" y="132.6" width="50" height="157.4" rx="3" fill="#94a3b8"/>
+  <text x="425" y="126.6" text-anchor="middle" font-size="11" fill="#6b7280">58.3%</text>
+
+  <!-- X-axis labels -->
+  <text x="85"  y="310" text-anchor="middle" font-size="10" font-weight="600" fill="#111827">Alumnium</text>
+  <text x="153" y="310" text-anchor="middle" font-size="10" fill="#374151">Hark</text>
+  <text x="221" y="310" text-anchor="middle" font-size="10" fill="#374151">ACT-2</text>
+  <text x="289" y="310" text-anchor="middle" font-size="10" fill="#374151">Webwright</text>
+  <text x="357" y="310" text-anchor="middle" font-size="10" fill="#374151">MolmoWeb2</text>
+  <text x="425" y="310" text-anchor="middle" font-size="10" fill="#374151">Operator</text>
+
+  <!-- Legend -->
+  <rect x="152" y="333" width="10" height="10" rx="2" fill="#93c5fd"/>
+  <text x="168" y="342" font-size="11" fill="#374151">Open-source</text>
+  <rect x="256" y="333" width="10" height="10" rx="2" fill="#94a3b8"/>
+  <text x="272" y="342" font-size="11" fill="#374151">Proprietary</text>
+</svg>

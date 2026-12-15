@@ -1,0 +1,71 @@
+<svg viewBox="0 0 640 660" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif, system-ui, sans-serif">
+  <rect width="640" height="660" rx="8" fill="#ffffff"/>
+
+  <!-- Box 1: Codex -->
+  <rect x="10" y="10" width="400" height="120" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+  <text x="210" y="63" text-anchor="middle" font-size="28" font-weight="700" fill="#1e40af">Codex</text>
+  <rect x="125" y="76" width="170" height="36" rx="18" fill="#dbeafe"/>
+  <text x="210" y="100" text-anchor="middle" font-size="15" fill="#1e40af">frontier model</text>
+
+  <!-- Final answer: never reaches the judge -->
+  <line x1="410" y1="70" x2="508" y2="70" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <circle cx="522" cy="70" r="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <path d="M516,64 L528,76 M528,64 L516,76" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+  <text x="542" y="66" font-size="13" fill="#374151">final answer</text>
+  <text x="542" y="83" font-size="13" fill="#6b7280">not judged</text>
+
+  <!-- Down arrow: Codex → Alumnium MCP -->
+  <line x1="30" y1="130" x2="30" y2="252" stroke="#374151" stroke-width="1.5"/>
+  <polygon points="24,252 36,252 30,260" fill="#374151"/>
+  <text x="48" y="158" text-anchor="start" font-size="13" fill="#374151">do("open Beds filter and pick 3")</text>
+  <text x="48" y="176" text-anchor="start" font-size="13" fill="#374151">do("set max price to $2,500")</text>
+
+  <!-- Up arrow: Alumnium MCP → Codex -->
+  <line x1="390" y1="260" x2="390" y2="138" stroke="#9ca3af" stroke-width="1.5"/>
+  <polygon points="384,138 396,138 390,130" fill="#9ca3af"/>
+  <text x="372" y="218" text-anchor="end" font-size="13" fill="#6b7280">"Selected '3 Beds'. 214 results."</text>
+  <text x="372" y="236" text-anchor="end" font-size="13" fill="#6b7280">"Max price set to $2,500."</text>
+
+  <!-- Box 2: Alumnium MCP -->
+  <rect x="10" y="260" width="400" height="120" rx="8" fill="#0278ff"/>
+  <text x="210" y="313" text-anchor="middle" font-size="28" font-weight="700" fill="#ffffff">Alumnium MCP</text>
+  <rect x="125" y="326" width="170" height="36" rx="18" fill="#0060f9"/>
+  <text x="210" y="350" text-anchor="middle" font-size="15" fill="#ffffff">low-tier model</text>
+
+  <!-- Arrow: Alumnium MCP → Recorder -->
+  <line x1="410" y1="320" x2="442" y2="320" stroke="#374151" stroke-width="1.5"/>
+  <polygon points="442,314 442,326 450,320" fill="#374151"/>
+
+  <!-- Box: Recorder -->
+  <rect x="450" y="260" width="180" height="120" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+  <text x="540" y="303" text-anchor="middle" font-size="22" font-weight="700" fill="#92400e">Recorder</text>
+  <text x="540" y="332" text-anchor="middle" font-size="12" fill="#92400e">action + screenshot</text>
+  <text x="540" y="350" text-anchor="middle" font-size="12" fill="#92400e">for every MCP call</text>
+
+  <!-- Down arrow: Alumnium MCP → Browser -->
+  <line x1="30" y1="380" x2="30" y2="522" stroke="#374151" stroke-width="1.5"/>
+  <polygon points="24,522 36,522 30,530" fill="#374151"/>
+  <text x="48" y="427" text-anchor="start" font-size="13" fill="#374151">click(element_id=412)</text>
+
+  <!-- Up arrow: Browser → Alumnium MCP -->
+  <line x1="390" y1="530" x2="390" y2="388" stroke="#9ca3af" stroke-width="1.5"/>
+  <polygon points="384,388 396,388 390,380" fill="#9ca3af"/>
+  <text x="372" y="480" text-anchor="end" font-size="13" fill="#6b7280">[{role:"button", name:"3 Beds"}]</text>
+
+  <!-- Down arrow: Recorder → WebJudge -->
+  <line x1="540" y1="380" x2="540" y2="522" stroke="#374151" stroke-width="1.5"/>
+  <polygon points="534,522 546,522 540,530" fill="#374151"/>
+  <text x="552" y="450" text-anchor="start" font-size="12" fill="#374151">actions +</text>
+  <text x="552" y="466" text-anchor="start" font-size="12" fill="#374151">screenshots</text>
+
+  <!-- Box 3: Browser -->
+  <rect x="10" y="530" width="400" height="120" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="210" y="587" text-anchor="middle" font-size="28" font-weight="700" fill="#374151">Chrome</text>
+  <text x="210" y="609" text-anchor="middle" font-size="13" fill="#6b7280">Selenium / Playwright / CloakBrowser</text>
+
+  <!-- Box 4: WebJudge -->
+  <rect x="450" y="530" width="180" height="120" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text x="540" y="573" text-anchor="middle" font-size="22" font-weight="700" fill="#166534">WebJudge</text>
+  <rect x="480" y="591" width="120" height="36" rx="18" fill="#dcfce7"/>
+  <text x="540" y="615" text-anchor="middle" font-size="15" fill="#166534">pass / fail</text>
+</svg>
