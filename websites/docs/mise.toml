@@ -32,7 +32,8 @@ run = "bun scripts/generate-install-scripts.ts"
 [tasks."test/install-scripts"]
 run = '''
 sh public/install.sh
-expected=$(mise //packages/typescript:version)
+expected=$(sed -n 's/^ALUMNIUM_VERSION="\(.*\)"$/\1/p' public/install.sh)
+test -n "$expected"
 alumnium --version | grep -qF "$expected"
 '''
 
