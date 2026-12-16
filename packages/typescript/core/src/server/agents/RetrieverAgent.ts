@@ -53,7 +53,7 @@ export class RetrieverAgent extends BaseAgent {
     url: z.string(),
     screenshot: z.string().nullable(),
     /** Fingerprint of hints learned for the app. */
-    examplesHash: z.string().optional(),
+    lessonsHash: z.string().optional(),
   });
 
   static Output = z.tuple([

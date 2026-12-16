@@ -52,12 +52,12 @@ describe(ElementsCache, () => {
     it("resolves null for planner response cached with different examples", async () => {
       const { cache } = await setup();
       const treeXml = '<button id="1" name="Login" />';
-      const withExamples = (examplesHash?: string) =>
+      const withExamples = (lessonsHash?: string) =>
         request({
           kind: "planner",
           goal: "click login" as BaseAgent.Goal,
           treeXml,
-          ...(examplesHash ? { examplesHash } : {}),
+          ...(lessonsHash ? { lessonsHash } : {}),
         });
 
       await cache.update(
@@ -82,12 +82,12 @@ describe(ElementsCache, () => {
     it("resolves null for locator response cached with different hints", async () => {
       const { cache } = await setup();
       const treeXml = '<button id="1" name="Login" />';
-      const withHints = (examplesHash?: string) =>
+      const withHints = (lessonsHash?: string) =>
         request({
           kind: "locator",
           description: "login button",
           treeXml,
-          ...(examplesHash ? { examplesHash } : {}),
+          ...(lessonsHash ? { lessonsHash } : {}),
         });
 
       await cache.update(withHints("first"), locatorResult(1));

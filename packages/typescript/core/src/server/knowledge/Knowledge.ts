@@ -10,8 +10,6 @@ const logger = Logger.get(import.meta.url);
 export namespace Knowledge {
   export type Kind = KnowledgeStore.Kind;
 
-  export type HintKind = KnowledgeStore.HintKind;
-
   export type Layer = KnowledgeLayer.Layer;
 
   /** Lessons of a kind by instruction. */
@@ -183,25 +181,17 @@ export class Knowledge {
   }
 
   /** Forgets all persisted lessons of a layer and the ones learned in it. */
-  async clearLayer(options: Knowledge.LearnOptions = {}): Promise<void> {
+  async purgeLayer(options: Knowledge.LearnOptions = {}): Promise<void> {
     const layer = options.layer ?? KnowledgeLayer.DEFAULT;
     const scope = this.#store
-      ? await this.#requireScope(layer, options.app, `clear the ${layer} layer`)
+      ? await this.#requireScope(layer, options.app, `purge the ${layer} layer`)
       : null;
 
     this.#learned.delete(layer);
     if (!this.#store) return;
 
-    await this.#store.clearLayer(scope, layer);
+    await this.#store.purgeLayer(scope, layer);
     this.#loaded.delete(Knowledge.#key(scope, layer));
-  }
-
-  /**
-   * Forgets lessons learned in the session. Persisted lessons are kept, so
-   * teardowns don't erase lessons other test suites rely on.
-   */
-  clearSession(): void {
-    this.#learned.clear();
   }
 
   /**

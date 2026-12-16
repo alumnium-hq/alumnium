@@ -57,20 +57,28 @@ export namespace Client {
     cache?: boolean | undefined;
   }
 
-  export interface AddExampleProps {
-    goal: string;
-    actions: string[];
-    app?: AppId | undefined;
-    layer?: LessonLayer | undefined;
+  export interface LessonValues {
+    do: string[];
+    get: string;
+    check: string;
+    find: string;
+    area: string;
   }
 
-  export interface AddHintProps {
-    kind: HintKind;
-    instruction: string;
-    hint: string;
+  export type LessonKind = keyof LessonValues;
+
+  export type Lesson = {
+    [K in LessonKind]: {
+      kind: K;
+      instruction: string;
+      value: LessonValues[K];
+    };
+  }[LessonKind];
+
+  export type AddLessonProps = Lesson & {
     app?: AppId | undefined;
     layer?: LessonLayer | undefined;
-  }
+  };
 
   export interface ForgetLessonProps {
     kind: LessonKind;
@@ -79,21 +87,11 @@ export namespace Client {
     layer?: LessonLayer | undefined;
   }
 
-  export interface ClearLayerProps {
+  export interface PurgeLayerProps {
     app?: AppId | undefined;
     layer?: LessonLayer | undefined;
   }
 
-  /** Kinds of instructions hints are learned for, named after `Alumni` methods. */
-  export type HintKind = "get" | "check" | "find" | "area";
-
-  /** Kinds of lessons, named after `Alumni` methods. */
-  export type LessonKind = "do" | HintKind;
-
-  /**
-   * Layer a lesson persists in: shared by all products, the product on every
-   * platform (the default), or the product on one platform.
-   */
   export type LessonLayer = "shared" | "product" | "web" | "ios" | "android";
 
   export interface ExecuteActionProps {
@@ -160,15 +158,11 @@ export abstract class Client {
     props: Client.PlanActionsProps,
   ): Promise<Client.PlanActionsResult>;
 
-  abstract addExample(props: Client.AddExampleProps): Promise<void>;
-
-  abstract addHint(props: Client.AddHintProps): Promise<void>;
+  abstract addLesson(props: Client.AddLessonProps): Promise<void>;
 
   abstract forgetLesson(props: Client.ForgetLessonProps): Promise<boolean>;
 
-  abstract clearLayer(props: Client.ClearLayerProps): Promise<void>;
-
-  abstract clearExamples(): Promise<void>;
+  abstract purgeLayer(props: Client.PurgeLayerProps): Promise<void>;
 
   abstract executeAction(
     props: Client.ExecuteActionProps,

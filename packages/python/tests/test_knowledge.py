@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 
@@ -16,29 +16,35 @@ def knowledge() -> tuple[Knowledge, MagicMock]:
 def test_teaches_do():
     subject, client = knowledge()
     subject.do("log in", ["click button 'Login'"])
-    client.add_example.assert_called_once_with("log in", ["click button 'Login'"], app="example-com", layer="product")
+    client.add_lesson.assert_called_once_with(
+        "do", "log in", ["click button 'Login'"], app="example-com", layer="product"
+    )
 
 
 @pytest.mark.parametrize("kind", ["get", "check", "find", "area"])
 def test_teaches_hints(kind):
     subject, client = knowledge()
     getattr(subject, kind)("total", "use the 'Total' row")
-    client.add_hint.assert_called_once_with(kind, "total", "use the 'Total' row", app="example-com", layer="product")
+    client.add_lesson.assert_called_once_with(kind, "total", "use the 'Total' row", app="example-com", layer="product")
 
 
-def test_add_hint_posts_hint():
+@pytest.mark.parametrize(
+    ("kind", "value"),
+    [("get", "use the 'Total' row"), ("do", ["click button 'Login'"])],
+)
+def test_add_lesson_posts_lesson(kind, value):
     client = HttpClient.__new__(HttpClient)
     client.base_url = "http://localhost:8013"
     client.session_id = "session"
     with patch("alumnium.clients.http_client.post") as post:
         post.return_value.json.return_value = {"success": True}
-        client.add_hint("get", "total", "use the 'Total' row", app="example-com", layer="ios")
+        client.add_lesson(kind, "total", value, app="example-com", layer="ios")
 
-    assert post.call_args.args[0] == "http://localhost:8013/v1/sessions/session/hints"
+    assert post.call_args.args[0] == "http://localhost:8013/v1/sessions/session/lessons"
     assert post.call_args.kwargs["json"] == {
-        "kind": "get",
+        "kind": kind,
         "instruction": "total",
-        "hint": "use the 'Total' row",
+        "value": value,
         "app": "example-com",
         "layer": "ios",
     }
@@ -49,15 +55,17 @@ def test_teaches_lessons_for_a_platform():
     subject = subject.on("android")
     subject.do("log in", ["tap 'Login'"])
     subject.find("login", "button 'Sign in'")
-    client.add_example.assert_called_once_with("log in", ["tap 'Login'"], app="example-com", layer="android")
-    client.add_hint.assert_called_once_with("find", "login", "button 'Sign in'", app="example-com", layer="android")
+    assert client.add_lesson.call_args_list == [
+        call("do", "log in", ["tap 'Login'"], app="example-com", layer="android"),
+        call("find", "login", "button 'Sign in'", app="example-com", layer="android"),
+    ]
 
 
 def test_teaches_shared_lessons():
     subject, client = knowledge()
     subject = subject.shared()
     subject.check("banner is gone", "no 'Accept' button")
-    client.add_hint.assert_called_once_with(
+    client.add_lesson.assert_called_once_with(
         "check", "banner is gone", "no 'Accept' button", app="example-com", layer="shared"
     )
 
@@ -73,7 +81,7 @@ def test_purges_a_layer():
     subject, client = knowledge()
     subject = subject.on("web")
     subject.purge()
-    client.clear_layer.assert_called_once_with(app="example-com", layer="web")
+    client.purge_layer.assert_called_once_with(app="example-com", layer="web")
 
 
 def test_forget_lesson_posts_lesson():
@@ -97,9 +105,9 @@ def test_teaches_lessons_for_the_named_app():
     todo.forget("do", "log in")
     todo.purge()
 
-    client.add_example.assert_called_once_with(
-        "log in", ["click button 'Login'"], app="todo.example.com", layer="product"
-    )
-    client.add_hint.assert_called_once_with("find", "login", "button 'Sign in'", app="todo.example.com", layer="ios")
+    assert client.add_lesson.call_args_list == [
+        call("do", "log in", ["click button 'Login'"], app="todo.example.com", layer="product"),
+        call("find", "login", "button 'Sign in'", app="todo.example.com", layer="ios"),
+    ]
     client.forget_lesson.assert_called_once_with("do", "log in", app="todo.example.com", layer="product")
-    client.clear_layer.assert_called_once_with(app="todo.example.com", layer="product")
+    client.purge_layer.assert_called_once_with(app="todo.example.com", layer="product")

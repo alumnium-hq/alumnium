@@ -72,12 +72,12 @@ def test_init_sends_knowledge_scope():
     assert create_session_body(knowledge="shop")["knowledge"] == "shop"
 
 
-def test_add_example_raises_with_server_message():
+def test_add_lesson_raises_with_server_message():
     with patch("alumnium.clients.http_client.post") as post:
         post.return_value.ok = False
         post.return_value.json.return_value = {"message": "Error: Can't learn do lesson before the app is known"}
         with pytest.raises(RuntimeError, match="before the app is known"):
-            http_client().add_example("log in", ["click 'Login'"], app="about:blank")
+            http_client().add_lesson("do", "log in", ["click 'Login'"], app="about:blank")
 
 
 def test_forget_lesson_sends_app():

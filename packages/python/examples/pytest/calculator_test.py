@@ -18,7 +18,6 @@ def learn(al):
         ],
     )
     yield
-    al.clear_learn_examples()
 
 
 def test_addition(al, navigate):

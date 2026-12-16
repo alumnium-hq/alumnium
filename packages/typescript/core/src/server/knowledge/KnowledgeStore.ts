@@ -12,13 +12,6 @@ import { KnowledgeManifest } from "./KnowledgeManifest.ts";
 const logger = Logger.get(import.meta.url);
 
 export namespace KnowledgeStore {
-  /** Kind of lesson, named after the `Alumni` method it teaches. */
-  export type Kind = "do" | HintKind;
-
-  /** Kinds of lessons that hint how to handle an instruction. */
-  export type HintKind = "get" | "check" | "find" | "area";
-
-  /** What a lesson teaches for an instruction, by kind. */
   export interface Values {
     do: string[];
     get: string;
@@ -27,19 +20,18 @@ export namespace KnowledgeStore {
     area: string;
   }
 
+  export type Kind = keyof Values;
+
   export type Entry<K extends Kind> = [instruction: string, value: Values[K]];
 
-  /** Lessons of one layer, by kind and instruction. */
   export type Lessons = {
     [K in Kind]: Map<string, Values[K]>;
   };
 
   export type File = z.infer<typeof KnowledgeStore.File>;
 
-  /** A layer file found in the store. */
   export interface LayerRef {
-    /** Product scope, `null` for the shared layer. */
-    scope: string | null;
+    scope: string | null; // null for shared layer
     layer: KnowledgeLayer.Layer;
   }
 }
@@ -71,13 +63,6 @@ export class KnowledgeStore extends FileStore {
     "area",
   ];
 
-  static HINT_KINDS: readonly KnowledgeStore.HintKind[] = [
-    "get",
-    "check",
-    "find",
-    "area",
-  ];
-
   static File = z
     .object({
       do: z.record(z.string(), z.array(z.string())),
@@ -90,10 +75,8 @@ export class KnowledgeStore extends FileStore {
     .strict();
 
   static #LOCK_TIMEOUT_MS = 10_000;
-
   static #LOCK_STALE_MS = 30_000;
 
-  /** Writes per file in this process, chained so they don't interleave. */
   static #writes = new Map<string, Promise<unknown>>();
 
   constructor() {
@@ -113,7 +96,6 @@ export class KnowledgeStore extends FileStore {
     };
   }
 
-  /** Reads the manifest, empty when there's none. */
   async manifest(): Promise<KnowledgeManifest> {
     const source = this.resolve(KnowledgeStore.MANIFEST_FILE);
     let json: unknown;
@@ -122,16 +104,12 @@ export class KnowledgeStore extends FileStore {
     } catch (error) {
       throw new Error(`Invalid knowledge manifest ${source}: ${error}`);
     }
+
     return json === null
       ? KnowledgeManifest.EMPTY
       : KnowledgeManifest.parse(json, source);
   }
 
-  /**
-   * Reads lessons of a layer. A malformed layer file is an error naming it.
-   *
-   * @param scope Product scope, ignored for the shared layer.
-   */
   async layer(
     scope: string | null,
     layer: KnowledgeLayer.Layer,
@@ -153,11 +131,6 @@ export class KnowledgeStore extends FileStore {
     return lessons;
   }
 
-  /**
-   * Saves a lesson in a layer, replacing the one for the same instruction.
-   *
-   * @param scope Product scope, ignored for the shared layer.
-   */
   async save<K extends KnowledgeStore.Kind>(
     scope: string | null,
     layer: KnowledgeLayer.Layer,
@@ -170,11 +143,6 @@ export class KnowledgeStore extends FileStore {
     });
   }
 
-  /**
-   * Removes a lesson from a layer.
-   *
-   * @returns Whether a lesson was removed.
-   */
   async forget(
     scope: string | null,
     layer: KnowledgeLayer.Layer,
@@ -193,8 +161,7 @@ export class KnowledgeStore extends FileStore {
     return removed;
   }
 
-  /** Removes all lessons of a layer. */
-  async clearLayer(
+  async purgeLayer(
     scope: string | null,
     layer: KnowledgeLayer.Layer,
   ): Promise<void> {
@@ -202,7 +169,6 @@ export class KnowledgeStore extends FileStore {
     await this.#withLock(relPath, () => this.remove(relPath));
   }
 
-  /** Lists layers that have lessons, the shared layer first. */
   async layers(): Promise<KnowledgeStore.LayerRef[]> {
     const refs: KnowledgeStore.LayerRef[] = [];
     if ((await this.mtime(KnowledgeStore.SHARED_FILE)) !== null) {
@@ -230,11 +196,6 @@ export class KnowledgeStore extends FileStore {
     return refs;
   }
 
-  /**
-   * Validates the manifest and every layer file.
-   *
-   * @returns Problems found, empty when the store is valid.
-   */
   async validate(): Promise<string[]> {
     const problems: string[] = [];
     const check = async (fn: () => Promise<unknown>) => {
@@ -271,7 +232,6 @@ export class KnowledgeStore extends FileStore {
     return result.data;
   }
 
-  /** Reads, changes and writes a layer file under its lock. */
   async #update(
     relPath: string,
     change: (file: KnowledgeStore.File) => void | Promise<void>,

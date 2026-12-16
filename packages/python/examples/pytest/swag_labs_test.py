@@ -57,8 +57,6 @@ def login(al, driver, execute_script, navigate):
     yield
     execute_script("window.localStorage.clear()")
 
-    al.clear_learn_examples()
-
 
 def test_sorting(al):
     if al.model.provider == Provider.OLLAMA:

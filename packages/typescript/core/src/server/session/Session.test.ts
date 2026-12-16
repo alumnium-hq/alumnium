@@ -45,7 +45,7 @@ describe(Session, () => {
 
     it("provides the planner with examples learned in previous sessions", async () => {
       const first = createSession();
-      await first.session.addExample(goal, actions, { app });
+      await first.session.addLesson("do", goal, actions, { app });
 
       const second = createSession();
       second.session.updateContext({ app });
@@ -54,27 +54,18 @@ describe(Session, () => {
       expect(prompt).toContain(learned);
     });
 
-    it("keeps persisted examples when the session is cleared", async () => {
-      const first = createSession(app);
-      await first.session.addExample(goal, actions, { app });
-      await first.session.clearExamples();
-
-      expect(await plan(first)).toContain(learned);
-      expect(await plan(createSession(app))).toContain(learned);
-    });
-
     it("leaves out examples unrelated to the goal", async () => {
-      await createSession(app).session.addExample(goal, actions, { app });
+      await createSession(app).session.addLesson("do", goal, actions, { app });
 
       expect(await plan(createSession(app), "open the settings")).not.toContain(
         learned,
       );
     });
 
-    it("forgets cleared layers in later sessions", async () => {
+    it("forgets purged layers in later sessions", async () => {
       const first = createSession(app);
-      await first.session.addExample(goal, actions, { app });
-      await first.session.clearLayer();
+      await first.session.addLesson("do", goal, actions, { app });
+      await first.session.purgeLayer();
 
       const prompt = await plan(createSession(app));
 
@@ -87,7 +78,7 @@ describe(Session, () => {
       const { storeDir } = setup.cur;
 
       const first = createSession(app);
-      await first.session.addExample(goal, actions, { app });
+      await first.session.addLesson("do", goal, actions, { app });
 
       expect(await plan(first)).toContain(learned);
       expect(await plan(createSession(app))).not.toContain(learned);
@@ -116,7 +107,7 @@ describe(Session, () => {
 
     it("persists examples in the knowledge scope without an app", async () => {
       const first = createSession(blank, { knowledge: "shop" });
-      await first.session.addExample(goal, actions);
+      await first.session.addLesson("do", goal, actions);
 
       const prompt = await plan(createSession(other, { knowledge: "shop" }));
       expect(prompt).toContain(learned);
@@ -125,16 +116,16 @@ describe(Session, () => {
     it("fails to learn examples before the app is known without a scope", async () => {
       const first = createSession(blank);
 
-      await expect(first.session.addExample(goal, actions)).rejects.toThrow(
-        /before the app is known/,
-      );
+      await expect(
+        first.session.addLesson("do", goal, actions),
+      ).rejects.toThrow(/before the app is known/);
     });
 
     it("takes the knowledge scope from ALUMNIUM_KNOWLEDGE_SCOPE", async () => {
       vi.stubEnv("ALUMNIUM_KNOWLEDGE_SCOPE", "shop");
       Env.reset();
 
-      await createSession(blank).session.addExample(goal, actions);
+      await createSession(blank).session.addLesson("do", goal, actions);
 
       vi.stubEnv("ALUMNIUM_KNOWLEDGE_SCOPE", "");
       Env.reset();
@@ -165,12 +156,12 @@ describe(Session, () => {
 
     it("provides agents with hints learned in previous sessions", async () => {
       const first = createSession(app);
-      await first.session.addHint("get", "total", "use Total row", { app });
-      await first.session.addHint("check", "cart is empty", "no badge", {
+      await first.session.addLesson("get", "total", "use Total row", { app });
+      await first.session.addLesson("check", "cart is empty", "no badge", {
         app,
       });
-      await first.session.addHint("find", "login", "button Sign in", { app });
-      await first.session.addHint("area", "cart", "panel Bag", { app });
+      await first.session.addLesson("find", "login", "button Sign in", { app });
+      await first.session.addLesson("area", "cart", "panel Bag", { app });
 
       const second = createSession(app);
       const { session, llm } = second;
@@ -214,8 +205,8 @@ describe(Session, () => {
 
     it("forgets cleared hints in later sessions", async () => {
       const first = createSession(app);
-      await first.session.addHint("find", "login", "button Sign in", { app });
-      await first.session.clearLayer();
+      await first.session.addLesson("find", "login", "button Sign in", { app });
+      await first.session.purgeLayer();
 
       const { session, llm } = createSession(app);
       await session.syncHints("locator", "login");
@@ -261,7 +252,7 @@ async function plan(
   { session, llm }: TestSession,
   goal = "delete Test task",
 ): Promise<string> {
-  await session.syncExamples(goal);
+  await session.syncHints("planner", goal);
   await session.plannerAgent.invoke(goal, "<tree />");
   return lastPrompt(llm);
 }

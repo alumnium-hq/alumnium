@@ -8,9 +8,8 @@ import { Telemetry } from "../telemetry/Telemetry.ts";
 import type { Tracer } from "../telemetry/Tracer.ts";
 import { convertToolsToSchemas } from "../tools/index.ts";
 import type {
-  AddExampleRequest,
-  AddHintRequest,
-  ClearLayerRequest,
+  AddLessonRequest,
+  PurgeLayerRequest,
   ForgetLessonRequest,
   ForgetLessonResponse,
   AreaRequest,
@@ -104,33 +103,17 @@ export class HttpClient extends Client {
     return this.#sessionFetch<PlanResponse>("POST", "/plans", body);
   }
 
-  @span("client.add_example", function () {
+  @span("client.add_lesson", function () {
     return this.spanAttrs();
   })
-  async addExample(props: Client.AddExampleProps): Promise<void> {
-    const { goal, actions, app, layer } = props;
-    const body: AddExampleRequest = {
-      goal,
-      actions,
+  async addLesson(props: Client.AddLessonProps): Promise<void> {
+    const { app, layer, ...lesson } = props;
+    const body: AddLessonRequest = {
+      ...lesson,
       ...(app ? { app } : {}),
       ...(layer ? { layer } : {}),
     };
-    await this.#sessionFetch("POST", "/examples", body);
-  }
-
-  @span("client.add_hint", function () {
-    return this.spanAttrs();
-  })
-  async addHint(props: Client.AddHintProps): Promise<void> {
-    const { kind, instruction, hint, app, layer } = props;
-    const body: AddHintRequest = {
-      kind,
-      instruction,
-      hint,
-      ...(app ? { app } : {}),
-      ...(layer ? { layer } : {}),
-    };
-    await this.#sessionFetch("POST", "/hints", body);
+    await this.#sessionFetch("POST", "/lessons", body);
   }
 
   @span("client.forget_lesson", function () {
@@ -152,23 +135,16 @@ export class HttpClient extends Client {
     return result.forgotten;
   }
 
-  @span("client.clear_layer", function () {
+  @span("client.purge_layer", function () {
     return this.spanAttrs();
   })
-  async clearLayer(props: Client.ClearLayerProps): Promise<void> {
+  async purgeLayer(props: Client.PurgeLayerProps): Promise<void> {
     const { app, layer } = props;
-    const body: ClearLayerRequest = {
+    const body: PurgeLayerRequest = {
       ...(app ? { app } : {}),
       ...(layer ? { layer } : {}),
     };
-    await this.#sessionFetch("POST", "/lessons/clear", body);
-  }
-
-  @span("client.clear_examples", function () {
-    return this.spanAttrs();
-  })
-  async clearExamples(): Promise<void> {
-    await this.#sessionFetch("DELETE", "/examples");
+    await this.#sessionFetch("POST", "/lessons/purge", body);
   }
 
   @span("client.execute_action", function () {

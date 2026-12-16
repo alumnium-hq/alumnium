@@ -32,12 +32,6 @@ export namespace Alumni {
     changeAnalysis?: boolean | undefined;
     excludeAttributes?: string[] | undefined;
     navigationPolicy?: NavigationPolicy.Options | undefined;
-    /**
-     * Knowledge scope, such as a product name, that learned lessons persist
-     * in. Lets lessons persist without an app and share them across apps.
-     * Defaults to `ALUMNIUM_KNOWLEDGE_SCOPE`, then the product the knowledge
-     * manifest maps the app to, then the app itself.
-     */
     knowledge?: string | undefined;
   }
 
@@ -77,16 +71,10 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
   public driver: TDriver;
   client: Client;
   readonly disabledTools: ReadonlySet<string>;
+  readonly knowledge: Knowledge.Scoped;
 
   private tools: Record<string, ToolClass> = {};
   public cache: Cache;
-  /**
-   * Teaches Alumnium how to handle instructions of `do()`, `get()`, `check()`,
-   * `find()` and `area()`, e.g. `knowledge.do(goal, actions)`. Lessons apply
-   * to the session, and to later sessions when `ALUMNIUM_KNOWLEDGE` is
-   * enabled.
-   */
-  readonly knowledge: Knowledge.Scoped;
   private changeAnalysis: boolean;
 
   constructor(driver: TDriver, options: Alumni.Options = {}) {
@@ -352,11 +340,6 @@ export class Alumni<TDriver extends BaseDriver = BaseDriver> {
       this.tools,
       this.client,
     );
-  }
-
-  @span("alumni.clear_learn_examples", spanAttrs)
-  async clearLearnExamples(): Promise<void> {
-    return this.client.clearExamples();
   }
 
   @span("alumni.get_stats", spanAttrs)

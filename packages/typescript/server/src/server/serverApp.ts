@@ -166,7 +166,7 @@ export const serverApp = new Elysia({ prefix: "/v1" })
                   }
 
                   session.updateContext({ app: ctx.body.app });
-                  await session.syncExamples(ctx.body.goal);
+                  await session.syncHints("planner", ctx.body.goal);
 
                   const accessibilityTree = session.parseTree(
                     ctx.body.accessibility_tree,
@@ -233,48 +233,24 @@ export const serverApp = new Elysia({ prefix: "/v1" })
 
             //#endregion
 
-            //#region Add example //////////////////////////////////////////////
+            //#region Add lesson //////////////////////////////////////////////
 
             .post(
-              "/examples",
+              "/lessons",
               async (ctx) => {
                 const { session } = ctx;
-                await session.addExample(ctx.body.goal, ctx.body.actions, {
-                  app: ctx.body.app,
-                  layer: ctx.body.layer,
+                const { kind, instruction, value, app, layer } = ctx.body;
+                await session.addLesson(kind, instruction, value, {
+                  app,
+                  layer,
                 });
                 return {
                   success: true,
-                  message: "Example added successfully",
+                  message: "Lesson added successfully",
                 };
               },
               {
-                body: s.AddExampleBody,
-                response: s.SuccessResponse,
-              },
-            )
-
-            //#endregion
-
-            //#region Add hint /////////////////////////////////////////////////
-
-            .post(
-              "/hints",
-              async (ctx) => {
-                const { session } = ctx;
-                await session.addHint(
-                  ctx.body.kind,
-                  ctx.body.instruction,
-                  ctx.body.hint,
-                  { app: ctx.body.app, layer: ctx.body.layer },
-                );
-                return {
-                  success: true,
-                  message: "Hint added successfully",
-                };
-              },
-              {
-                body: s.AddHintBody,
+                body: s.AddLessonBody,
                 response: s.SuccessResponse,
               },
             )
@@ -302,42 +278,23 @@ export const serverApp = new Elysia({ prefix: "/v1" })
 
             //#endregion
 
-            //#region Clear layer //////////////////////////////////////////////
+            //#region Purge layer //////////////////////////////////////////////
 
             .post(
-              "/lessons/clear",
+              "/lessons/purge",
               async (ctx) => {
                 const { session } = ctx;
-                await session.clearLayer({
+                await session.purgeLayer({
                   app: ctx.body.app,
                   layer: ctx.body.layer,
                 });
                 return {
                   success: true,
-                  message: "Layer cleared successfully",
+                  message: "Layer purged successfully",
                 };
               },
               {
-                body: s.ClearLayerBody,
-                response: s.SuccessResponse,
-              },
-            )
-
-            //#endregion
-
-            //#region Clear examples ///////////////////////////////////////////
-
-            .delete(
-              "/examples",
-              async (ctx) => {
-                const { session } = ctx;
-                await session.clearExamples();
-                return {
-                  success: true,
-                  message: "All examples cleared successfully",
-                };
-              },
-              {
+                body: s.PurgeLayerBody,
                 response: s.SuccessResponse,
               },
             )

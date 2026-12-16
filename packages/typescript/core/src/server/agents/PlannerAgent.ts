@@ -41,7 +41,7 @@ export class PlannerAgent extends BaseAgent {
     goal: BaseAgent.Goal,
     treeXml: z.string(),
     params: z.record(z.string(), z.string()).optional(),
-    examplesHash: z.string().optional(),
+    lessonsHash: z.string().optional(),
   });
 
   static readonly #NAVIGATE_TO_URL_EXAMPLE = `
@@ -155,25 +155,6 @@ Actions: ['zoom region "Map": "zoom out"', 'zoom region "Map": "zoom out"']
     ) {
       this.extraExamples += `\n\n${PlannerAgent.#SWITCH_TAB_EXAMPLE}`;
     }
-  }
-
-  /**
-   * Replaces learned examples, which are added to the instructions as hints
-   * on the actions that achieve each goal. Re-learning a goal replaces its
-   * previous example.
-   */
-  setExamples(examples: Iterable<[goal: string, actions: string[]]>): void {
-    this.setHints(
-      [...new Map(examples)].map(([goal, actions]) => ({
-        kind: "do" as const,
-        instruction: goal,
-        hint: PlannerAgent.#formatActions(actions),
-      })),
-    );
-  }
-
-  static #formatActions(actions: string[]): string {
-    return `plan these actions: [${actions.map((a) => `'${a}'`).join(", ")}]`;
   }
 
   /**

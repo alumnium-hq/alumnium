@@ -14,7 +14,6 @@ def learn(al):
             actions=["click 'Web Site' header"],
         )
     yield
-    al.clear_learn_examples()
 
 
 @mark.xfail(
