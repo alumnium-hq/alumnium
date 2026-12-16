@@ -37,7 +37,7 @@ To recap the idea: there are two common ways to build a web agent. One is a dedi
 
 Alumnium sits in between. A general-purpose agent plans and reasons about the task. Alumnium MCP gives it a few high-level tools (`do`, `get`, `check`) that turn _"filter by 3 bedrooms"_ into the right clicks on the current page using its own low-tier model. The main agent sends a goal in plain language and gets back a short description of what changed. All the browser detail stays inside Alumnium.
 
-When Alumnium's model struggles with an unusual page, the agent isn't stuck. Alumnium MCP also has a [direct mode][17], which gives the agent raw access to the browser: it reads the accessibility tree itself and calls individual actions such as `click`, `type` and `drag_slider`. The frontier model takes over the hard part, at the cost of more context.
+When Alumnium's model struggles with an unusual page, the agent isn't stuck. Alumnium MCP also has a [direct mode][5], which gives the agent raw access to the browser: it reads the accessibility tree itself and calls individual actions such as `click`, `type` and `drag_slider`. The frontier model takes over the hard part, at the cost of more context.
 
 ![Architecture diagram](../../assets/online-mind2web-architecture.svg)
 
@@ -57,7 +57,7 @@ When Alumnium's model struggles with an unusual page, the agent isn't stuck. Alu
 | --- | --- |
 | Main agent | Codex with `gpt-5.6-sol`, low reasoning |
 | Browser tools | [Alumnium MCP][6] with `gpt-5.6-luna`, low reasoning |
-| Browser | Chrome, 1280 × 960, fresh profile, driven by [Selenium][7], [Playwright][5], or [CloakBrowser][8] for bot-protected sites |
+| Browser | Chrome, 1280 × 960, fresh profile, driven by [Selenium][7], [Playwright][8], or [CloakBrowser][9] for bot-protected sites |
 | Judge | WebJudge with the pinned upstream prompts, `gpt-6-luna`, medium reasoning |
 | Limits | 20 minutes and 100 browser actions per attempt |
 
@@ -70,7 +70,7 @@ When Alumnium's model struggles with an unusual page, the agent isn't stuck. Alu
 | Hard | 79 | 74 | 93.7% |
 | **All** | **300** | **288** | **96.0%** |
 
-For comparison, here are the current [Online-Mind2Web leaderboard][9] auto-evaluation results:
+For comparison, here are the current [Online-Mind2Web leaderboard][10] auto-evaluation results:
 
 | Agent | Organization | Open-source | Success rate |
 | --- | --- | :---: | ---: |
@@ -91,7 +91,7 @@ We want this result to be easy to check, so here is exactly how it was produced:
 - **It's a best-of-retries rate.** Each task had a fixed schedule of few browser/WebJudge attempts, and stopped at the first attempt it passed.
 - **13 tasks use updated text.** As published, they can't be completed on today's websites (for example, the product, event or filter no longer exists), or WebJudge can't verify them (for example, completing them requires a real purchase). Each update is a minimal change, proposed upstream in [its own issue][11].
 - **It's an automatic evaluation score.** The leaderboard has separate Human Evaluation and Auto Evaluation tables. Our score comes from WebJudge, so we compare it only with the Auto Evaluation results, not with scores graded by human annotators.
-- **It's not independently verified yet.** We're [working][20] on submitting the trajectories to the [official Online-Mind2Web leaderboard][9], so the benchmark authors can verify the result.
+- **It's not independently verified yet.** We're [working][12] on submitting the trajectories to the [official Online-Mind2Web leaderboard][10], so the benchmark authors can verify the result.
 
 ### Where it failed
 
@@ -101,11 +101,11 @@ Of the 12 failed tasks, three are on healthline.com, where the requested article
 
 A benchmark across 136 live websites is a great bug finder. Every failed attempt was reviewed, and when the cause was in Alumnium rather than in the task or the website, we fixed it in Alumnium itself and released it, rather than patching the benchmark runner. These fixes ship to every Alumnium user in the next release:
 
-- Scroll elements into view instantly ([06bb17c][14]).
-- Make slider dragging reliable across sites ([0f34a24][16]).
+- Scroll elements into view instantly ([06bb17c][13]).
+- Make slider dragging reliable across sites ([0f34a24][14]).
 - Support Home, End, Page Up and Page Down keys ([3836342][15]).
-- Synchronize correctly with lazy iframes ([d7acd58][18]).
-- Skip resources preloaded before page synchronization starts ([57023dd][19]).
+- Synchronize correctly with lazy iframes ([d7acd58][16]).
+- Skip resources preloaded before page synchronization starts ([57023dd][17]).
 
 ## Selenium, again
 
@@ -119,7 +119,7 @@ We think benchmark results are only worth as much as the ability to check them. 
 
 - **All code is open.** The [benchmark runner][3] runs the campaigns, controls Codex, records evidence, exports trajectories and runs WebJudge. Every attempt is sealed with file checksums and records the exact Git revision it ran with, and a guard refuses to start if the browser, model or settings drift from the approved configuration.
 - **All runs are public.** Every attempt's Codex session, screenshot timeline, judge requests and verdicts are at [online-mind2web.alumnium.ai][4].
-- **We fix the benchmark upstream instead of patching it privately.** While running Online-Mind2Web, we [filed 15 issues][11] with the benchmark authors. One of them helped [move WebJudge off the retiring o4-mini model][12]. The others cover tasks that are outdated or impossible on today's websites, each with a proposed minimal fix. Live-web benchmarks degrade as websites change, and we'd rather the next team benefit from these fixes than rediscover them.
+- **We fix the benchmark upstream instead of patching it privately.** While running Online-Mind2Web, we [filed 15 issues][11] with the benchmark authors. One of them helped [move WebJudge off the retiring o4-mini model][18]. The others cover tasks that are outdated or impossible on today's websites, each with a proposed minimal fix. Live-web benchmarks degrade as websites change, and we'd rather the next team benefit from these fixes than rediscover them.
 
 ## What's next
 
@@ -131,17 +131,17 @@ In the meantime, you can try the same setup yourself. Add [Alumnium MCP][6] to C
 [2]: https://github.com/OSU-NLP-Group/Online-Mind2Web
 [3]: https://github.com/alumnium-hq/Online-Mind2Web
 [4]: https://online-mind2web.alumnium.ai
-[5]: https://playwright.dev
-[6]: /docs/guides/mcp
+[5]: /docs/mcp/direct-mode
+[6]: /docs/mcp/overview
 [7]: https://www.selenium.dev
-[8]: https://github.com/CloakHQ/cloakbrowser
-[9]: https://huggingface.co/spaces/osunlp/Online_Mind2Web_Leaderboard
+[8]: https://playwright.dev
+[9]: https://github.com/CloakHQ/cloakbrowser
+[10]: https://huggingface.co/spaces/osunlp/Online_Mind2Web_Leaderboard
 [11]: https://github.com/OSU-NLP-Group/Online-Mind2Web/issues?q=is%3Aissue+author%3Ap0deje
-[12]: https://github.com/OSU-NLP-Group/Online-Mind2Web/issues/22
+[12]: https://github.com/OSU-NLP-Group/Online-Mind2Web/issues/39
 [13]: https://github.com/alumnium-hq/alumnium/commit/06bb17c129e1922e46c5ce708aa992303e50ebd8
-[14]: https://github.com/alumnium-hq/alumnium/commit/383634248a368b34aa6ac0adf8a0129fc9681a76
-[15]: https://github.com/alumnium-hq/alumnium/commit/0f34a24617bfa99253bd7bc680678e170dcd0b88
-[16]: /docs/mcp/direct-mode
-[17]: https://github.com/alumnium-hq/alumnium/commit/d7acd585a5d7f2d49c147142f584a7bcf029930f
-[18]: https://github.com/alumnium-hq/alumnium/commit/57023dd9600df976f2eb6d0d61c354bf4d4c0711
-[19]: https://github.com/OSU-NLP-Group/Online-Mind2Web/issues/39
+[14]: https://github.com/alumnium-hq/alumnium/commit/0f34a24617bfa99253bd7bc680678e170dcd0b88
+[15]: https://github.com/alumnium-hq/alumnium/commit/383634248a368b34aa6ac0adf8a0129fc9681a76
+[16]: https://github.com/alumnium-hq/alumnium/commit/d7acd585a5d7f2d49c147142f584a7bcf029930f
+[17]: https://github.com/alumnium-hq/alumnium/commit/57023dd9600df976f2eb6d0d61c354bf4d4c0711
+[18]: https://github.com/OSU-NLP-Group/Online-Mind2Web/issues/22
