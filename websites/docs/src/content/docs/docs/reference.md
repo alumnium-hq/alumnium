@@ -391,4 +391,4 @@ API key used when `ALUMNIUM_MODEL` is set to `openrouter`.
 [1]: https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/troubleshooting-workflows/enabling-debug-logging
 [3]: /docs/guides/mcp
 [4]: https://litterbox.catbox.moe
-[knowledge-scope]: /docs/guides/actions#knowledge-scope
+[knowledge-scope]: /docs/guides/knowledge#knowledge-scope

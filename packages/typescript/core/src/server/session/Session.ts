@@ -46,7 +46,6 @@ export namespace Session {
     tools: ToolDefinition[];
     planner?: boolean | undefined;
     excludeAttributes?: Set<string> | undefined;
-    /** Knowledge scope, `ALUMNIUM_KNOWLEDGE_SCOPE` by default. */
     knowledge?: string | undefined;
   }
 }
@@ -157,12 +156,6 @@ export class Session {
     ));
   }
 
-  /**
-   * Learns a lesson on how to handle the instruction, persisting it in the
-   * layer.
-   *
-   * @param options App the lesson was learned on and layer to persist in.
-   */
   addLesson<K extends Knowledge.Kind>(
     kind: K,
     instruction: string,
@@ -172,12 +165,6 @@ export class Session {
     return this.knowledge.learn(kind, instruction, value, options);
   }
 
-  /**
-   * Forgets a lesson in the layer, the product layer by default.
-   *
-   * @param options App the lesson is for and layer to forget it in.
-   * @returns Whether a lesson was forgotten.
-   */
   forgetLesson(
     kind: Knowledge.Kind,
     instruction: string,
@@ -186,16 +173,10 @@ export class Session {
     return this.knowledge.forget(kind, instruction, options);
   }
 
-  /**
-   * Forgets all lessons of the layer, the product layer by default.
-   *
-   * @param options App the layer is for and layer to clear.
-   */
   purgeLayer(options: Knowledge.LearnOptions = {}): Promise<void> {
     return this.knowledge.purgeLayer(options);
   }
 
-  /** Provides the agent with hints relevant to the instruction. */
   async syncHints(
     agent: "planner" | "retriever" | "locator" | "area",
     instruction: string,
@@ -227,7 +208,6 @@ export class Session {
     }
   }
 
-  /** Selects the hints of each kind relevant to the instruction. */
   async #hints(
     instruction: string,
     ...kinds: Knowledge.Kind[]
@@ -256,10 +236,6 @@ export class Session {
     );
   }
 
-  /**
-   * Ends the session, warning about lessons persisted for apps the session
-   * never resolved lessons for.
-   */
   close(): void {
     const unread = this.knowledge.unread();
     if (!unread.length) return;
@@ -281,11 +257,6 @@ export class Session {
     this.updateContext({ app: appId });
   }
 
-  /**
-   * Provides statistics about the usage of tokens.
-   *
-   * @returns Session usage statistics.
-   */
   get stats(): LlmUsageStats {
     const usageStats: LlmUsageStats = {
       total: createLlmUsage(),

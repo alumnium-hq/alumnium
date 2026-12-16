@@ -49,9 +49,6 @@ export class KnowledgeManifest {
     );
   }
 
-  /**
-   * Parses the manifest JSON, naming the source in errors.
-   */
   static parse(json: unknown, source: string): KnowledgeManifest {
     const result = KnowledgeManifest.Value.safeParse(json);
     if (!result.success) {
@@ -62,10 +59,6 @@ export class KnowledgeManifest {
     return new KnowledgeManifest(result.data);
   }
 
-  /**
-   * Resolves the product the app belongs to, or `null` when no product claims
-   * it. An app claimed by several products is a manifest error.
-   */
   resolve(app: AppId): string | null {
     const claims = this.#matchers.filter(({ matches }) => matches.test(app));
     const products = [...new Set(claims.map(({ product }) => product))];
@@ -80,12 +73,6 @@ export class KnowledgeManifest {
     return products.at(0) ?? null;
   }
 
-  /**
-   * Converts an app entry to a pattern over normalized app ids. Literal parts
-   * are normalized like `AppId`, keeping separators next to `*`, so
-   * `*.example.org` matches `shop-example-org` but not
-   * `notexample-org`.
-   */
   static #pattern(entry: string): RegExp {
     if (!entry.includes("*")) {
       return new RegExp(`^${RegExp.escape(AppId.parse(entry))}$`);

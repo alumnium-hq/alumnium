@@ -170,13 +170,13 @@ describe("AppiumDriver", () => {
       await expect(driver.app()).resolves.toBe("www-bstackdemo-com");
     });
 
-    it("keeps blank pages as placeholders", async () => {
+    it("treats blank pages as unknown apps", async () => {
       const { driver } = createDriver(
         { platformName: "iOS", "appium:bundleId": "com.apple.mobilesafari" },
         "about:blank",
       );
 
-      await expect(driver.app()).resolves.toBe("about-blank");
+      await expect(driver.app()).resolves.toBe("unknown");
     });
 
     it("falls back to bundle ID when URL is unavailable", async () => {

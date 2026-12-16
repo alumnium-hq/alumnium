@@ -2,8 +2,7 @@ export namespace KnowledgeRelevance {
   export interface Scored<Value> {
     instruction: string;
     value: Value;
-    /** Word overlap with the instruction, 1 for exact matches. */
-    score: number;
+    score: number; // 1 for exact match
     exact: boolean;
   }
 }
@@ -42,6 +41,7 @@ export abstract class KnowledgeRelevance {
   ]);
 
   // Statements of `check()` reach the retriever in this form.
+  // TODO: Refactor once VerificationAgent is introduced.
   static #CHECK_PREFIX = /^is the following true or false - /i;
 
   static select<Value>(

@@ -11,13 +11,9 @@ export namespace KnowledgeCommand {
 
   export type ExplainArgs = z.infer<typeof KnowledgeCommand.ExplainArgs>;
 
-  /** Writes a line of output. */
   export type Print = (line: string) => void;
 }
 
-/**
- * Inspects lessons taught with `Alumni.knowledge`.
- */
 export abstract class KnowledgeCommand {
   static ListArgs = z.object({
     scope: z.string().optional().register(CliCommand.option, {
@@ -98,12 +94,6 @@ export abstract class KnowledgeCommand {
     ],
   });
 
-  /**
-   * Lists lessons of every layer, or of the scope's layers and the shared
-   * layer.
-   *
-   * @returns Whether it succeeded.
-   */
   static async list(
     args: KnowledgeCommand.ListArgs,
     print: KnowledgeCommand.Print,
@@ -134,11 +124,6 @@ export abstract class KnowledgeCommand {
     return true;
   }
 
-  /**
-   * Validates knowledge files and the manifest, printing each problem.
-   *
-   * @returns Whether the knowledge is valid.
-   */
   static async validate(print: KnowledgeCommand.Print): Promise<boolean> {
     const store = new KnowledgeStore();
     const problems = await store.validate();
@@ -150,12 +135,6 @@ export abstract class KnowledgeCommand {
     return false;
   }
 
-  /**
-   * Prints the lessons of the kind that are sent to agents for the
-   * instruction, with the layer each comes from.
-   *
-   * @returns Whether it succeeded.
-   */
   static async explain(
     args: KnowledgeCommand.ExplainArgs,
     print: KnowledgeCommand.Print,
@@ -201,11 +180,6 @@ export abstract class KnowledgeCommand {
     if (!(await result)) process.exit(1);
   }
 
-  /**
-   * Resolves `--scope`: a scope that has lessons as is, otherwise an app id,
-   * host or URL, which is normalized and mapped through the manifest like
-   * session apps, e.g. `example.com` to `example-com`.
-   */
   static async #scope(
     store: KnowledgeStore,
     layers: KnowledgeStore.LayerRef[],

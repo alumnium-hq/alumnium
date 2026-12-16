@@ -146,6 +146,10 @@ export default defineConfig({
               slug: "docs/guides/areas",
             },
             {
+              label: "Teaching Examples",
+              slug: "docs/guides/knowledge",
+            },
+            {
               label: "Caching",
               slug: "docs/guides/caching",
             },
