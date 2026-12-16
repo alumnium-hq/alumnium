@@ -11,6 +11,7 @@ driver_type = getenv("ALUMNIUM_DRIVER", "selenium")
 @fixture(autouse=True)
 def learn(al, execute_script, navigate):
     al.knowledge.do("add 'Laptop' to cart", ["click button 'Add to cart' next to 'Laptop' product"])
+    al.knowledge.area("shopping cart", "shopping cart including added products")
     navigate("https://bstackdemo.com")
     yield
     execute_script("window.sessionStorage.clear()")
@@ -21,11 +22,9 @@ def test_checkout(al):
     if al.model.provider == Provider.MISTRALAI:
         pytest.xfail("Needs more tuning.")
 
-    # Add products to the cart
     al.do("add 'iPhone 12 Pro Max' to cart")
     al.do("add 'iPhone 12 Mini' to cart")
-    # https://github.com/alumnium-hq/alumnium/issues/110
-    cart = al.area("shopping cart including added products")
+    cart = al.area("shopping cart")
     assert cart.get("titles of products") == ["iPhone 12 Pro Max", "iPhone 12 Mini"]
     assert cart.get("quantity of iPhone 12 Pro Max") == 1
     assert cart.get("quantity of iPhone 12 Mini") == 1

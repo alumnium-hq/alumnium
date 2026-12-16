@@ -163,72 +163,80 @@ def alumnium(context):
     if isinstance(context.al.driver, AppiumDriver):
         context.al.driver.autoswitch_contexts = False  # Slow!
         context.al.driver.delay = 0.1
-
-        if driver_name == "appium-ios":
-            context.al.knowledge.do(
-                goal='create a new task "this is Al"',
-                actions=[
-                    'type "this is Al" to a text field',
-                    "click save button",
-                ],
-            )
-            context.al.knowledge.do(
-                goal='mark the "this is Al" task as completed',
-                actions=['click image near the "this is Al" task'],
-            )
-            context.al.knowledge.do(
-                goal='delete the "this is Al" task',
-                actions=[
-                    "click edit button",
-                    'click image "-" near the "this is Al" task',
-                    'click button "Delete" near the "this is Al" task',
-                    "click done button",
-                ],
-            )
-        elif driver_name == "appium-android":
+        if driver_name == "appium-android":
             context.al.driver.hide_keyboard_after_typing = True
             context.al.driver.delay = 2
             # Workaround for LambdaTest stale page source issue
             context.al.driver.double_fetch_page_source = True
 
-            context.al.knowledge.do(
-                goal='create a new task "this is Al"',
-                actions=[
-                    'type "this is Al" in "Title" textbox',
-                    'type "this is Al" in "Enter your task here" textbox',
-                    "click button 'Save'",
-                ],
-            )
-            context.al.knowledge.do(
-                goal='mark the "this is Al" task as completed',
-                actions=['click checkbox near the "this is Al" task'],
-            )
-            context.al.knowledge.do(
-                goal='delete the "this is Al" task',
-                actions=[
-                    "click on the 'this is Al' task to open details (click on its parent View)",
-                    "click button 'Delete'",
-                ],
-            )
-    else:
-        context.al.knowledge.do(
-            goal='create a new task "this is Al"',
-            actions=[
-                'type "this is Al" in textbox "what needs to be done"',
-                'press key "Enter"',
-            ],
-        )
-        context.al.knowledge.do(
-            goal='mark the "this is Al" task as completed',
-            actions=['click checkbox near the "this is Al" task'],
-        )
-        context.al.knowledge.do(
-            goal='delete the "this is Al" task',
-            actions=[
-                'hover the "this is Al" task',
-                'click button "x" near the "this is Al" task',
-            ],
-        )
+    context.al.knowledge.on("web").do(
+        goal='create a new task "this is Al"',
+        actions=[
+            'type "this is Al" in textbox "what needs to be done"',
+            'press key "Enter"',
+        ],
+    )
+    context.al.knowledge.on("web").do(
+        goal='mark the "this is Al" task as completed',
+        actions=['click checkbox near the "this is Al" task'],
+    )
+    context.al.knowledge.on("web").do(
+        goal='delete the "this is Al" task',
+        actions=[
+            'hover the "this is Al" task',
+            'click button "x" near the "this is Al" task',
+        ],
+    )
+
+    context.al.knowledge.on("ios").do(
+        goal='create a new task "this is Al"',
+        actions=[
+            'type "this is Al" to a text field',
+            "click save button",
+        ],
+    )
+    context.al.knowledge.on("ios").do(
+        goal='mark the "this is Al" task as completed',
+        actions=['click image near the "this is Al" task'],
+    )
+    context.al.knowledge.on("ios").do(
+        goal='delete the "this is Al" task',
+        actions=[
+            "click edit button",
+            'click image "-" near the "this is Al" task',
+            'click button "Delete" near the "this is Al" task',
+            "click done button",
+        ],
+    )
+    context.al.knowledge.on("ios").check(
+        '"this is Al" task is marked as completed',
+        "completed task has a checkmark circle image to the left of the task title",
+    )
+    context.al.knowledge.on("ios").check(
+        '"this is Al" task is not marked as completed',
+        "uncompleted task has a circle image to the left of the task title",
+    )
+
+    context.al.knowledge.on("android").do(
+        goal='create a new task "this is Al"',
+        actions=[
+            'type "this is Al" in "Title" textbox',
+            'type "this is Al" in "Enter your task here" textbox',
+            "click button 'Save'",
+        ],
+    )
+    context.al.knowledge.on("android").do(
+        goal='mark the "this is Al" task as completed',
+        actions=['click checkbox near the "this is Al" task'],
+    )
+    context.al.knowledge.on("android").do(
+        goal='delete the "this is Al" task',
+        actions=[
+            "click on the 'this is Al' task to open details (click on its parent View)",
+            "click button 'Delete'",
+        ],
+    )
+    context.al.knowledge.on("android").get("titles of tasks", "texts of TextViews with Checkboxes")
 
     yield context.al
     context.al.quit()
