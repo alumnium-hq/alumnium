@@ -64,43 +64,22 @@ def step_impl(context):
 
 @then('"{title}" task is shown in the list of tasks')
 def step_impl(context, title):
-    # https://github.com/alumnium-hq/alumnium/issues/110
-    if driver_type == "appium-android":
-        assert title in context.al.get("titles of tasks (texts of TextViews with Checkboxes)")
-    else:
-        assert title in context.al.get("titles of tasks")
+    assert title in context.al.get("titles of tasks")
 
 
 @then('"{title}" task is not shown in the list of tasks')
 def step_impl(context, title):
-    # https://github.com/alumnium-hq/alumnium/issues/110
-    if driver_type == "appium-android":
-        assert title not in context.al.get("titles of tasks (texts of TextViews with Checkboxes)")
-    else:
-        assert title not in context.al.get("titles of tasks")
+    assert title not in context.al.get("titles of tasks")
 
 
 @then('"{title}" task is not marked as completed')
 def step_impl(context, title):
-    # https://github.com/alumnium-hq/alumnium/issues/110
-    if driver_type == "appium-ios":
-        context.al.check(
-            f'"{title}" task is not marked as completed '
-            f"(uncompleted task has a circle image to the left of the task title)"
-        )
-    else:
-        context.al.check(f'"{title}" task is not marked as completed')
+    context.al.check(f'"{title}" task is not marked as completed')
 
 
 @then('"{title}" task is marked as completed')
 def step_impl(context, title):
-    if driver_type == "appium-ios":
-        context.al.check(
-            f'"{title}" task is marked as completed '
-            f"(completed task has a checkmark circle image to the left of the task title)"
-        )
-    else:
-        context.al.check(f'"{title}" task is marked as completed')
+    context.al.check(f'"{title}" task is marked as completed')
 
 
 @then("tasks counter is {count:d}")
