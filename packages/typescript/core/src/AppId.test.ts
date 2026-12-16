@@ -22,6 +22,12 @@ describe("AppId", () => {
     expect(AppId.parse(NaN)).toBe("unknown" as AppId);
   });
 
+  it("maps pages browsers start on to 'unknown'", () => {
+    for (const url of ["about:blank", "data:", "chrome://newtab", ""]) {
+      expect(AppId.parse(url)).toBe("unknown" as AppId);
+    }
+  });
+
   it("extracts host from URL strings", () => {
     expect(AppId.parse("https://www.example.com/path")).toBe(
       "www-example-com" as AppId,
