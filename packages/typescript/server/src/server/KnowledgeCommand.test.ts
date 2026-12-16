@@ -28,17 +28,28 @@ describe("KnowledgeCommand", () => {
     return { storeDir, store };
   });
 
-  async function run(args: Partial<KnowledgeCommand.Args>) {
+  async function run(
+    action: (print: KnowledgeCommand.Print) => Promise<boolean>,
+  ) {
     const lines: string[] = [];
-    const ok = await KnowledgeCommand.run(
-      KnowledgeCommand.Args.parse(args),
-      (line) => lines.push(line),
-    );
+    const ok = await action((line) => lines.push(line));
     return { ok, lines };
   }
 
+  const list = (args: Partial<KnowledgeCommand.ListArgs> = {}) =>
+    run((print) =>
+      KnowledgeCommand.list(KnowledgeCommand.ListArgs.parse(args), print),
+    );
+
+  const validate = () => run((print) => KnowledgeCommand.validate(print));
+
+  const explain = (args: Partial<KnowledgeCommand.ExplainArgs>) =>
+    run((print) =>
+      KnowledgeCommand.explain(KnowledgeCommand.ExplainArgs.parse(args), print),
+    );
+
   it("lists lessons by layer", async () => {
-    const { ok, lines } = await run({ action: "list" });
+    const { ok, lines } = await list();
 
     expect(ok).toBe(true);
     expect(lines).toEqual([
@@ -51,8 +62,29 @@ describe("KnowledgeCommand", () => {
     ]);
   });
 
+  it("lists lessons of a scope given as a host", async () => {
+    const { store } = setup.cur;
+    await store.save(
+      "example-com",
+      "product",
+      "get",
+      "total",
+      "the 'Total' row",
+    );
+
+    const { ok, lines } = await list({ scope: "https://example.com/cart" });
+
+    expect(ok).toBe(true);
+    expect(lines).toEqual([
+      "shared",
+      "  check  banner is gone  →  no Accept",
+      "example-com (product)",
+      "  get  total  →  the 'Total' row",
+    ]);
+  });
+
   it("validates the store", async () => {
-    expect(await run({ action: "validate" })).toEqual({
+    expect(await validate()).toEqual({
       ok: true,
       lines: [expect.stringMatching(/is valid$/)],
     });
@@ -62,7 +94,7 @@ describe("KnowledgeCommand", () => {
     const { store } = setup.cur;
     await store.writeJson("shop/web.json", { do: { x: "not a list" } });
 
-    const { ok, lines } = await run({ action: "validate" });
+    const { ok, lines } = await validate();
 
     expect(ok).toBe(false);
     expect(lines).toEqual([expect.stringContaining("shop/web.json")]);
@@ -74,8 +106,7 @@ describe("KnowledgeCommand", () => {
       products: { shop: { apps: ["*.example.org"] } },
     });
 
-    const { ok, lines } = await run({
-      action: "explain",
+    const { ok, lines } = await explain({
       instruction: "start a conversation",
       app: "https://shop-static.example.org",
       platform: "android",
@@ -88,9 +119,26 @@ describe("KnowledgeCommand", () => {
     ]);
   });
 
+  it("maps a scope given as a host through the manifest", async () => {
+    const { store } = setup.cur;
+    await store.writeJson("knowledge.json", {
+      products: { shop: { apps: ["*.example.org"] } },
+    });
+
+    const { ok, lines } = await explain({
+      instruction: "start a conversation",
+      scope: "shop-static.example.org",
+    });
+
+    expect(ok).toBe(true);
+    expect(lines).toEqual([
+      "Scope shop, platform web: 1 of 1 do lessons sent",
+      "  [product] exact  start a conversation  →  click 'Messages'; click 'New Conversation'",
+    ]);
+  });
+
   it("needs a scope or an app to explain", async () => {
-    const { ok, lines } = await run({
-      action: "explain",
+    const { ok, lines } = await explain({
       instruction: "start a conversation",
     });
 
