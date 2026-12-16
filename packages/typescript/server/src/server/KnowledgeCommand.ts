@@ -7,42 +7,46 @@ import {
 import { AppId, CliCommand, Env } from "@alumnium/core/internal";
 
 export namespace KnowledgeCommand {
-  export type Args = z.infer<typeof KnowledgeCommand.Args>;
+  export type ListArgs = z.infer<typeof KnowledgeCommand.ListArgs>;
+
+  export type ExplainArgs = z.infer<typeof KnowledgeCommand.ExplainArgs>;
 
   /** Writes a line of output. */
   export type Print = (line: string) => void;
 }
 
 /**
- * Inspects and maintains lessons taught with `Alumni.knowledge`.
+ * Inspects lessons taught with `Alumni.knowledge`.
  */
 export abstract class KnowledgeCommand {
-  static Args = z.object({
-    action: z
-      .enum(["list", "validate", "explain"])
-      .register(CliCommand.positional, {
-        name: "action",
-        syntax: "<action>",
-        description: "list, validate or explain",
-      }),
+  static ListArgs = z.object({
+    scope: z.string().optional().register(CliCommand.option, {
+      name: "scope",
+      syntax: "--scope <scope>",
+      description:
+        "Only list lessons of this scope and shared ones: a product, or an app id, host or URL",
+    }),
+  });
 
-    instruction: z.string().optional().register(CliCommand.positional, {
+  static ExplainArgs = z.object({
+    instruction: z.string().register(CliCommand.positional, {
       name: "instruction",
-      syntax: "[instruction]",
+      syntax: "<instruction>",
       description: "Instruction to explain",
     }),
 
     scope: z.string().optional().register(CliCommand.option, {
       name: "scope",
       syntax: "--scope <scope>",
-      description: "Knowledge scope (product or app id) to list or explain",
+      description:
+        "Knowledge scope to explain for: a product, or an app id, host or URL (env: ALUMNIUM_KNOWLEDGE_SCOPE)",
     }),
 
     app: z.string().optional().register(CliCommand.option, {
       name: "app",
       syntax: "--app <app>",
       description:
-        "App id, host or URL to resolve the scope of when explaining",
+        "App id, host or URL to resolve the scope of, when no scope is given",
     }),
 
     platform: KnowledgeLayer.Platform.default("web").register(
@@ -64,43 +68,52 @@ export abstract class KnowledgeCommand {
       }),
   });
 
-  static command = CliCommand.define({
+  static command = CliCommand.group({
     name: "knowledge",
-    description: "Inspect and maintain lessons taught with learn",
-    Args: KnowledgeCommand.Args,
-    action: async ({ args }) => {
-      const ok = await KnowledgeCommand.run(args, (line) => console.log(line));
-      if (!ok) process.exit(1);
-    },
+    description: "List, validate or explain lessons taught with `knowledge`",
+    commands: [
+      CliCommand.define({
+        name: "list",
+        description: "List persisted lessons by scope and layer",
+        Args: KnowledgeCommand.ListArgs,
+        action: ({ args }) =>
+          KnowledgeCommand.#exit(KnowledgeCommand.list(args, console.log)),
+      }),
+
+      CliCommand.define({
+        name: "validate",
+        description: "Check that knowledge files and the manifest are valid",
+        Args: z.object({}),
+        action: () =>
+          KnowledgeCommand.#exit(KnowledgeCommand.validate(console.log)),
+      }),
+
+      CliCommand.define({
+        name: "explain",
+        description: "Show which lessons are sent to agents for an instruction",
+        Args: KnowledgeCommand.ExplainArgs,
+        action: ({ args }) =>
+          KnowledgeCommand.#exit(KnowledgeCommand.explain(args, console.log)),
+      }),
+    ],
   });
 
   /**
-   * Runs the action, printing its output.
+   * Lists lessons of every layer, or of the scope's layers and the shared
+   * layer.
    *
    * @returns Whether it succeeded.
    */
-  static async run(
-    args: KnowledgeCommand.Args,
+  static async list(
+    args: KnowledgeCommand.ListArgs,
     print: KnowledgeCommand.Print,
   ): Promise<boolean> {
     const store = new KnowledgeStore();
-    switch (args.action) {
-      case "list":
-        return KnowledgeCommand.#list(store, args, print);
-      case "validate":
-        return KnowledgeCommand.#validate(store, print);
-      case "explain":
-        return KnowledgeCommand.#explain(store, args, print);
-    }
-  }
-
-  static async #list(
-    store: KnowledgeStore,
-    args: KnowledgeCommand.Args,
-    print: KnowledgeCommand.Print,
-  ): Promise<boolean> {
-    const refs = (await store.layers()).filter(
-      ({ scope }) => !args.scope || scope === null || scope === args.scope,
+    const layers = await store.layers();
+    const scope =
+      args.scope && (await KnowledgeCommand.#scope(store, layers, args.scope));
+    const refs = layers.filter(
+      (ref) => !scope || ref.scope === null || ref.scope === scope,
     );
     if (!refs.length) {
       print(`No lessons in ${store.dir}`);
@@ -121,10 +134,13 @@ export abstract class KnowledgeCommand {
     return true;
   }
 
-  static async #validate(
-    store: KnowledgeStore,
-    print: KnowledgeCommand.Print,
-  ): Promise<boolean> {
+  /**
+   * Validates knowledge files and the manifest, printing each problem.
+   *
+   * @returns Whether the knowledge is valid.
+   */
+  static async validate(print: KnowledgeCommand.Print): Promise<boolean> {
+    const store = new KnowledgeStore();
     const problems = await store.validate();
     if (!problems.length) {
       print(`Knowledge in ${store.dir} is valid`);
@@ -134,20 +150,22 @@ export abstract class KnowledgeCommand {
     return false;
   }
 
-  static async #explain(
-    store: KnowledgeStore,
-    args: KnowledgeCommand.Args,
+  /**
+   * Prints the lessons of the kind that are sent to agents for the
+   * instruction, with the layer each comes from.
+   *
+   * @returns Whether it succeeded.
+   */
+  static async explain(
+    args: KnowledgeCommand.ExplainArgs,
     print: KnowledgeCommand.Print,
   ): Promise<boolean> {
-    if (!args.instruction) {
-      print("explain needs an instruction");
-      return false;
-    }
-
-    let scope = args.scope ?? Env.ALUMNIUM_KNOWLEDGE_SCOPE ?? null;
+    const store = new KnowledgeStore();
+    let scope = args.scope
+      ? await KnowledgeCommand.#scope(store, await store.layers(), args.scope)
+      : (Env.ALUMNIUM_KNOWLEDGE_SCOPE ?? null);
     if (!scope && args.app) {
-      const app = AppId.parse(args.app);
-      scope = (await store.manifest()).resolve(app) ?? app;
+      scope = await KnowledgeCommand.#appScope(store, args.app);
     }
     if (!scope) {
       print("explain needs --scope or --app");
@@ -177,6 +195,32 @@ export abstract class KnowledgeCommand {
       );
     }
     return true;
+  }
+
+  static async #exit(result: Promise<boolean>): Promise<void> {
+    if (!(await result)) process.exit(1);
+  }
+
+  /**
+   * Resolves `--scope`: a scope that has lessons as is, otherwise an app id,
+   * host or URL, which is normalized and mapped through the manifest like
+   * session apps, e.g. `example.com` to `example-com`.
+   */
+  static async #scope(
+    store: KnowledgeStore,
+    layers: KnowledgeStore.LayerRef[],
+    value: string,
+  ): Promise<string> {
+    if (layers.some(({ scope }) => scope === value)) return value;
+    return KnowledgeCommand.#appScope(store, value);
+  }
+
+  static async #appScope(
+    store: KnowledgeStore,
+    value: string,
+  ): Promise<string> {
+    const app = AppId.parse(value);
+    return (await store.manifest()).resolve(app) ?? app;
   }
 
   static #format(value: unknown): string {
