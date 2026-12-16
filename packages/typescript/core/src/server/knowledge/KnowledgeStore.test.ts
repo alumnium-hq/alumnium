@@ -142,7 +142,7 @@ describe(KnowledgeStore, () => {
     await store.save(scope, "product", "do", "log in", login);
     await store.save(scope, "ios", "do", "log in", ["tap 'Login'"]);
 
-    await store.clearLayer(scope, "product");
+    await store.purgeLayer(scope, "product");
 
     expect((await store.layer(scope, "product")).do).toEqual(new Map());
     expect((await store.layer(scope, "ios")).do.size).toBe(1);

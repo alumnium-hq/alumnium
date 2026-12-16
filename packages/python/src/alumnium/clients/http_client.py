@@ -117,19 +117,17 @@ class HttpClient:
         response_data = response.json()
         return (response_data["explanation"], response_data["steps"])
 
-    def add_example(self, goal: str, actions: list[str], app: str = "unknown", layer: str = "product"):
+    def add_lesson(
+        self,
+        kind: str,
+        instruction: str,
+        value: str | list[str],
+        app: str = "unknown",
+        layer: str = "product",
+    ):
         response = post(
-            f"{self.base_url}/v1/sessions/{self.session_id}/examples",
-            json={"goal": goal, "actions": actions, "app": app, "layer": layer},
-            timeout=30,
-        )
-        self._raise_for_status(response)
-        return response.json()
-
-    def add_hint(self, kind: str, instruction: str, hint: str, app: str = "unknown", layer: str = "product"):
-        response = post(
-            f"{self.base_url}/v1/sessions/{self.session_id}/hints",
-            json={"kind": kind, "instruction": instruction, "hint": hint, "app": app, "layer": layer},
+            f"{self.base_url}/v1/sessions/{self.session_id}/lessons",
+            json={"kind": kind, "instruction": instruction, "value": value, "app": app, "layer": layer},
             timeout=30,
         )
         self._raise_for_status(response)
@@ -144,21 +142,14 @@ class HttpClient:
         self._raise_for_status(response)
         return bool(response.json()["forgotten"])
 
-    def clear_layer(self, app: str | None = None, layer: str = "product"):
+    def purge_layer(self, app: str | None = None, layer: str = "product"):
         response = post(
-            f"{self.base_url}/v1/sessions/{self.session_id}/lessons/clear",
+            f"{self.base_url}/v1/sessions/{self.session_id}/lessons/purge",
             json={"layer": layer, **({"app": app} if app else {})},
             timeout=30,
         )
         self._raise_for_status(response)
         return response.json()
-
-    def clear_examples(self):
-        response = delete(
-            f"{self.base_url}/v1/sessions/{self.session_id}/examples",
-            timeout=30,
-        )
-        response.raise_for_status()
 
     def execute_action(
         self,

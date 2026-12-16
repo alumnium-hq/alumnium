@@ -634,17 +634,14 @@ describe("serverApp", () => {
     });
   });
 
-  describe("POST /sessions/:session_id/examples", () => {
-    it("rejects examples before the app is known", async () => {
+  describe("POST /sessions/:session_id/lessons", () => {
+    it("rejects lessons before the app is known", async () => {
       const sessionId = await createSession();
       const response = await serverApp.handle(
-        createRequest("POST", `/sessions/${sessionId}/examples`, {
-          goal: "login to the app",
-          actions: [
-            "fill username field",
-            "fill password field",
-            "click submit",
-          ],
+        createRequest("POST", `/sessions/${sessionId}/lessons`, {
+          kind: "do",
+          instruction: "login to the app",
+          value: ["fill username field", "fill password field", "click submit"],
           app: "about:blank",
         }),
       );
@@ -654,7 +651,7 @@ describe("serverApp", () => {
       });
     });
 
-    it("persists examples for the app", async () => {
+    it("persists do lessons for the app", async () => {
       const storeDir = await createMockDir({ prefix: "server-knowledge" });
       pushMock(
         vi
@@ -663,23 +660,24 @@ describe("serverApp", () => {
       );
       const sessionId = await createSession();
       const response = await serverApp.handle(
-        createRequest("POST", `/sessions/${sessionId}/examples`, {
-          goal: "login to the app",
-          actions: ["click submit"],
+        createRequest("POST", `/sessions/${sessionId}/lessons`, {
+          kind: "do",
+          instruction: "login to the app",
+          value: ["click submit"],
           app: "https://example.com",
         }),
       );
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
         success: true,
-        message: "Example added successfully",
+        message: "Lesson added successfully",
       });
       expect(await storeDir.flatTree()).toEqual(["example-com/lessons.json"]);
     });
   });
 
   describe("POST /sessions knowledge", () => {
-    it("persists examples in the knowledge scope without an app", async () => {
+    it("persists lessons in the knowledge scope without an app", async () => {
       const storeDir = await createMockDir({ prefix: "server-scope" });
       pushMock(
         vi
@@ -688,9 +686,10 @@ describe("serverApp", () => {
       );
       const sessionId = await createSession([], { knowledge: "shop" });
       const response = await serverApp.handle(
-        createRequest("POST", `/sessions/${sessionId}/examples`, {
-          goal: "login to the app",
-          actions: ["click submit"],
+        createRequest("POST", `/sessions/${sessionId}/lessons`, {
+          kind: "do",
+          instruction: "login to the app",
+          value: ["click submit"],
         }),
       );
       expect(response.status).toBe(200);
@@ -710,8 +709,8 @@ describe("serverApp", () => {
     });
   });
 
-  describe("POST /sessions/:session_id/hints", () => {
-    it("persists hints for the app", async () => {
+  describe("POST /sessions/:session_id/lessons hints", () => {
+    it("persists hint lessons for the app", async () => {
       const storeDir = await createMockDir({ prefix: "server-hints" });
       pushMock(
         vi
@@ -720,35 +719,45 @@ describe("serverApp", () => {
       );
       const sessionId = await createSession();
       const response = await serverApp.handle(
-        createRequest("POST", `/sessions/${sessionId}/hints`, {
+        createRequest("POST", `/sessions/${sessionId}/lessons`, {
           kind: "get",
           instruction: "total amount",
-          hint: "use the 'Total' row",
+          value: "use the 'Total' row",
           app: "https://example.com",
         }),
       );
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
         success: true,
-        message: "Hint added successfully",
+        message: "Lesson added successfully",
       });
       expect(await storeDir.flatTree()).toEqual(["example-com/lessons.json"]);
     });
 
-    it("rejects unknown hint kinds", async () => {
+    it("rejects values that don't match the kind", async () => {
       const sessionId = await createSession();
-      const response = await serverApp.handle(
-        createRequest("POST", `/sessions/${sessionId}/hints`, {
-          kind: "do",
-          instruction: "log in",
-          hint: "click login",
-        }),
-      );
-      expect(response.status).toBe(500);
+      const request = (body: unknown) =>
+        serverApp.handle(
+          createRequest("POST", `/sessions/${sessionId}/lessons`, body),
+        );
+
+      const doWithHint = await request({
+        kind: "do",
+        instruction: "log in",
+        value: "click login",
+      });
+      const hintWithActions = await request({
+        kind: "find",
+        instruction: "login",
+        value: ["button Sign in"],
+      });
+
+      expect(doWithHint.status).toBe(500);
+      expect(hintWithActions.status).toBe(500);
     });
   });
 
-  describe("POST /sessions/:session_id/lessons", () => {
+  describe("POST /sessions/:session_id/lessons layers", () => {
     async function setupStore() {
       const storeDir = await createMockDir({ prefix: "server-lessons" });
       pushMock(
@@ -764,12 +773,13 @@ describe("serverApp", () => {
       return { storeDir, post };
     }
 
-    it("persists examples in the requested layer", async () => {
+    it("persists lessons in the requested layer", async () => {
       const { storeDir, post } = await setupStore();
 
-      const response = await post("/examples", {
-        goal: "login to the app",
-        actions: ["tap submit"],
+      const response = await post("/lessons", {
+        kind: "do",
+        instruction: "login to the app",
+        value: ["tap submit"],
         layer: "android",
       });
 
@@ -779,10 +789,10 @@ describe("serverApp", () => {
 
     it("forgets a lesson", async () => {
       const { storeDir, post } = await setupStore();
-      await post("/hints", {
+      await post("/lessons", {
         kind: "find",
         instruction: "login",
-        hint: "button Sign in",
+        value: "button Sign in",
       });
 
       const response = await post("/lessons/forget", {
@@ -795,7 +805,7 @@ describe("serverApp", () => {
       expect(await storeDir.flatTree()).toEqual([]);
     });
 
-    it("forgets and clears lessons of the requested app", async () => {
+    it("forgets and purges lessons of the requested app", async () => {
       const storeDir = await createMockDir({ prefix: "server-lessons-app" });
       pushMock(
         vi
@@ -808,8 +818,18 @@ describe("serverApp", () => {
           createRequest("POST", `/sessions/${sessionId}${path}`, body),
         );
       const app = "https://example.com";
-      await post("/hints", { kind: "find", instruction: "a", hint: "x", app });
-      await post("/hints", { kind: "find", instruction: "b", hint: "y", app });
+      await post("/lessons", {
+        kind: "find",
+        instruction: "a",
+        value: "x",
+        app,
+      });
+      await post("/lessons", {
+        kind: "find",
+        instruction: "b",
+        value: "y",
+        app,
+      });
 
       const forgotten = await post("/lessons/forget", {
         kind: "find",
@@ -818,37 +838,24 @@ describe("serverApp", () => {
       });
       expect(await forgotten.json()).toEqual({ forgotten: true });
 
-      const cleared = await post("/lessons/clear", { app });
-      expect(cleared.status).toBe(200);
+      const purged = await post("/lessons/purge", { app });
+      expect(purged.status).toBe(200);
       expect(await storeDir.flatTree()).toEqual([]);
     });
 
-    it("clears a layer", async () => {
+    it("purges a layer", async () => {
       const { storeDir, post } = await setupStore();
-      await post("/examples", {
-        goal: "login to the app",
-        actions: ["click submit"],
+      await post("/lessons", {
+        kind: "do",
+        instruction: "login to the app",
+        value: ["click submit"],
         layer: "shared",
       });
 
-      const response = await post("/lessons/clear", { layer: "shared" });
+      const response = await post("/lessons/purge", { layer: "shared" });
 
       expect(response.status).toBe(200);
       expect(await storeDir.flatTree()).toEqual([]);
-    });
-  });
-
-  describe("DELETE /sessions/:session_id/examples", () => {
-    it("removes examples", async () => {
-      const sessionId = await createSession();
-      const response = await serverApp.handle(
-        createRequest("DELETE", `/sessions/${sessionId}/examples`),
-      );
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        success: true,
-        message: "All examples cleared successfully",
-      });
     });
   });
 });

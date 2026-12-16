@@ -40,14 +40,14 @@ describe(RetrieverAgent, () => {
     it("adds learned hints to instructions in a stable order", async () => {
       const first = setup();
       first.agent.setHints([
-        { kind: "get", instruction: "total", hint: "use the 'Total' row" },
-        { kind: "check", instruction: "cart is empty", hint: "no badge" },
+        { kind: "get", instruction: "total", value: "use the 'Total' row" },
+        { kind: "check", instruction: "cart is empty", value: "no badge" },
       ]);
 
       const second = setup();
       second.agent.setHints([
-        { kind: "check", instruction: "cart is empty", hint: "no badge" },
-        { kind: "get", instruction: "total", hint: "use the 'Total' row" },
+        { kind: "check", instruction: "cart is empty", value: "no badge" },
+        { kind: "get", instruction: "total", value: "use the 'Total' row" },
       ]);
 
       const [firstCall, secondCall] = await Promise.all([
@@ -62,14 +62,14 @@ describe(RetrieverAgent, () => {
         `- When verifying "cart is empty": no badge`,
       );
       expect(firstCall.instructions).toBe(secondCall.instructions);
-      expect(firstCall.meta.examplesHash).toBeDefined();
-      expect(firstCall.meta.examplesHash).toBe(secondCall.meta.examplesHash);
+      expect(firstCall.meta.lessonsHash).toBeDefined();
+      expect(firstCall.meta.lessonsHash).toBe(secondCall.meta.lessonsHash);
     });
 
     it("leaves instructions intact without hints", async () => {
       const withHints = setup();
       withHints.agent.setHints([
-        { kind: "get", instruction: "total", hint: "use the 'Total' row" },
+        { kind: "get", instruction: "total", value: "use the 'Total' row" },
       ]);
       withHints.agent.setHints([]);
 
@@ -79,7 +79,7 @@ describe(RetrieverAgent, () => {
       ]);
 
       expect(clearedCall.instructions).toBe(pristineCall.instructions);
-      expect(clearedCall.meta).not.toHaveProperty("examplesHash");
+      expect(clearedCall.meta).not.toHaveProperty("lessonsHash");
     });
   });
 });

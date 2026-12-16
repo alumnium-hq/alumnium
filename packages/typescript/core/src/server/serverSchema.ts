@@ -121,20 +121,23 @@ export const PlanStepActionsResponse = z.object({
 
 //#endregion
 
-//#region Add example //////////////////////////////////////////////////////////
+//#region Lessons //////////////////////////////////////////////////////////////
 
-export const AddExampleBody = CacheableRequestBody.extend({
-  goal: z.string(),
-  actions: z.array(z.string()),
-  layer: KnowledgeLayer.Layer.optional(),
-});
-
-export const AddHintBody = CacheableRequestBody.extend({
-  kind: z.enum(["get", "check", "find", "area"]),
+const AddLessonBase = CacheableRequestBody.extend({
   instruction: z.string(),
-  hint: z.string(),
   layer: KnowledgeLayer.Layer.optional(),
 });
+
+export const AddLessonBody = z.discriminatedUnion("kind", [
+  AddLessonBase.extend({
+    kind: z.literal("do"),
+    value: z.array(z.string()),
+  }),
+  AddLessonBase.extend({
+    kind: z.enum(["get", "check", "find", "area"]),
+    value: z.string(),
+  }),
+]);
 
 export const ForgetLessonBody = z.object({
   kind: z.enum(["do", "get", "check", "find", "area"]),
@@ -147,7 +150,7 @@ export const ForgetLessonResponse = z.object({
   forgotten: z.boolean(),
 });
 
-export const ClearLayerBody = z.object({
+export const PurgeLayerBody = z.object({
   app: AppId.optional(),
   layer: KnowledgeLayer.Layer.optional(),
 });

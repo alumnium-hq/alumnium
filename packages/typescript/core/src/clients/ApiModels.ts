@@ -107,20 +107,14 @@ export interface FindResponse {
 
 export type LessonLayer = "shared" | "product" | "web" | "ios" | "android";
 
-export interface AddExampleRequest {
-  goal: string;
-  actions: string[];
-  app?: AppId;
-  layer?: LessonLayer;
-}
-
-export interface AddHintRequest {
-  kind: "get" | "check" | "find" | "area";
+export type AddLessonRequest = {
   instruction: string;
-  hint: string;
   app?: AppId;
   layer?: LessonLayer;
-}
+} & (
+  | { kind: "do"; value: string[] }
+  | { kind: "get" | "check" | "find" | "area"; value: string }
+);
 
 export interface ForgetLessonRequest {
   kind: "do" | "get" | "check" | "find" | "area";
@@ -133,7 +127,7 @@ export interface ForgetLessonResponse {
   forgotten: boolean;
 }
 
-export interface ClearLayerRequest {
+export interface PurgeLayerRequest {
   app?: AppId;
   layer?: LessonLayer;
 }

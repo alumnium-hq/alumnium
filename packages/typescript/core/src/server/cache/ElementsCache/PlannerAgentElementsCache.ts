@@ -72,7 +72,7 @@ export class PlannerAgentElementsCache extends BaseAgentElementsCache<PlannerAge
     newElements: Array<Record<string, string | number>>,
   ): void {
     try {
-      // The hash also covers learned examples, which the actor doesn't know,
+      // The hash also covers learned lessons, which the actor doesn't know,
       // so match by goal and prefer the most recent plan for it.
       for (const [memoryKey, entry] of this.getEntries().reverse()) {
         const { agentKind, app, instruction } = entry;

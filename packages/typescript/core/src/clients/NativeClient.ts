@@ -98,7 +98,7 @@ export class NativeClient extends Client {
       return { explanation: goal, steps: [goal] };
     }
 
-    await session.syncExamples(goal);
+    await session.syncHints("planner", goal);
     const tree = session.parseTree(accessibilityTree);
     const [explanation, steps] = await session.plannerAgent.invoke(
       goal,
@@ -110,24 +110,14 @@ export class NativeClient extends Client {
     return { explanation, steps };
   }
 
-  @span("client.add_example", spanAttrs)
-  async addExample(props: Client.AddExampleProps): Promise<void> {
+  @span("client.add_lesson", spanAttrs)
+  async addLesson(props: Client.AddLessonProps): Promise<void> {
     const session = await this.session;
-    const { goal, actions, app, layer } = props;
+    const { kind, instruction, value, app, layer } = props;
     logger.debug(
-      `Adding example. Goal: ${goal}, Actions: ${JSON.stringify(actions)}`,
+      `Adding ${kind} lesson. Instruction: ${instruction}, Value: ${JSON.stringify(value)}`,
     );
-    await session.addExample(goal, actions, { app, layer });
-  }
-
-  @span("client.add_hint", spanAttrs)
-  async addHint(props: Client.AddHintProps): Promise<void> {
-    const session = await this.session;
-    const { kind, instruction, hint, app, layer } = props;
-    logger.debug(
-      `Adding ${kind} hint. Instruction: ${instruction}, Hint: ${hint}`,
-    );
-    await session.addHint(kind, instruction, hint, { app, layer });
+    await session.addLesson(kind, instruction, value, { app, layer });
   }
 
   @span("client.forget_lesson", spanAttrs)
@@ -137,17 +127,11 @@ export class NativeClient extends Client {
     return session.forgetLesson(kind, instruction, { app, layer });
   }
 
-  @span("client.clear_layer", spanAttrs)
-  async clearLayer(props: Client.ClearLayerProps): Promise<void> {
+  @span("client.purge_layer", spanAttrs)
+  async purgeLayer(props: Client.PurgeLayerProps): Promise<void> {
     const session = await this.session;
     const { app, layer } = props;
-    await session.clearLayer({ app, layer });
-  }
-
-  @span("client.clear_examples", spanAttrs)
-  async clearExamples(): Promise<void> {
-    const session = await this.session;
-    await session.clearExamples();
+    await session.purgeLayer({ app, layer });
   }
 
   @span("client.execute_action", spanAttrs)

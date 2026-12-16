@@ -270,13 +270,6 @@ class Alumni:
             client=self.client,
         )
 
-    def clear_learn_examples(self) -> None:
-        """
-        Clears examples and hints learned in this session. Persisted lessons are kept;
-        use `knowledge.forget()` or `knowledge.purge()` to remove them.
-        """
-        self.client.clear_examples()
-
     @property
     def stats(self) -> dict[str, dict[str, int]]:
         """

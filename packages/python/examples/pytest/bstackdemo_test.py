@@ -14,7 +14,6 @@ def learn(al, execute_script, navigate):
     navigate("https://bstackdemo.com")
     yield
     execute_script("window.sessionStorage.clear()")
-    al.clear_learn_examples()
 
 
 @mark.xfail(driver_type == "appium-ios", reason="https://github.com/alumnium-hq/alumnium/issues/132")

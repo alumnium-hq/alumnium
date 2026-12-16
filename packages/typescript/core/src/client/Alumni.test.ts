@@ -42,29 +42,27 @@ describe("Alumni", () => {
         app: async () => app,
       } as unknown as BaseDriver;
       const al = new Alumni(driver, { model: Model.parse("openai") });
-      const addExample = vi
-        .spyOn(al.client, "addExample")
-        .mockResolvedValue(undefined);
-      const addHint = vi
-        .spyOn(al.client, "addHint")
+      const addLesson = vi
+        .spyOn(al.client, "addLesson")
         .mockResolvedValue(undefined);
       const forgetLesson = vi
         .spyOn(al.client, "forgetLesson")
         .mockResolvedValue(true);
-      const clearLayer = vi
-        .spyOn(al.client, "clearLayer")
+      const purgeLayer = vi
+        .spyOn(al.client, "purgeLayer")
         .mockResolvedValue(undefined);
-      return { al, addExample, addHint, forgetLesson, clearLayer };
+      return { al, addLesson, forgetLesson, purgeLayer };
     }
 
     it("teaches do", async () => {
-      const { al, addExample } = setup();
+      const { al, addLesson } = setup();
 
       await al.knowledge.do("log in", ["click button 'Login'"]);
 
-      expect(addExample).toHaveBeenCalledWith({
-        goal: "log in",
-        actions: ["click button 'Login'"],
+      expect(addLesson).toHaveBeenCalledWith({
+        kind: "do",
+        instruction: "log in",
+        value: ["click button 'Login'"],
         app,
         layer: "product",
       });
@@ -73,14 +71,14 @@ describe("Alumni", () => {
     it.each(["get", "check", "find", "area"] as const)(
       "teaches %s",
       async (kind) => {
-        const { al, addHint } = setup();
+        const { al, addLesson } = setup();
 
         await al.knowledge[kind]("total", "use the 'Total' row");
 
-        expect(addHint).toHaveBeenCalledWith({
+        expect(addLesson).toHaveBeenCalledWith({
           kind,
           instruction: "total",
-          hint: "use the 'Total' row",
+          value: "use the 'Total' row",
           app,
           layer: "product",
         });
@@ -97,41 +95,38 @@ describe("Alumni", () => {
         app: async () => "example-com" as AppId,
       } as unknown as BaseDriver;
       const al = new Alumni(driver, { model: Model.parse("openai") });
-      const addExample = vi
-        .spyOn(al.client, "addExample")
-        .mockResolvedValue(undefined);
-      const addHint = vi
-        .spyOn(al.client, "addHint")
+      const addLesson = vi
+        .spyOn(al.client, "addLesson")
         .mockResolvedValue(undefined);
       const forgetLesson = vi
         .spyOn(al.client, "forgetLesson")
         .mockResolvedValue(true);
-      const clearLayer = vi
-        .spyOn(al.client, "clearLayer")
+      const purgeLayer = vi
+        .spyOn(al.client, "purgeLayer")
         .mockResolvedValue(undefined);
-      return { al, addExample, addHint, forgetLesson, clearLayer };
+      return { al, addLesson, forgetLesson, purgeLayer };
     }
 
     it("teaches lessons for a platform", async () => {
-      const { al, addExample, addHint } = setup();
+      const { al, addLesson } = setup();
 
       await al.knowledge.on("android").do("log in", ["tap 'Login'"]);
       await al.knowledge.on("ios").find("login", "button 'Sign in'");
 
-      expect(addExample).toHaveBeenCalledWith(
-        expect.objectContaining({ layer: "android" }),
+      expect(addLesson).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "do", layer: "android" }),
       );
-      expect(addHint).toHaveBeenCalledWith(
+      expect(addLesson).toHaveBeenCalledWith(
         expect.objectContaining({ kind: "find", layer: "ios" }),
       );
     });
 
     it("teaches shared lessons", async () => {
-      const { al, addHint } = setup();
+      const { al, addLesson } = setup();
 
       await al.knowledge.shared().check("banner is gone", "no 'Accept' button");
 
-      expect(addHint).toHaveBeenCalledWith(
+      expect(addLesson).toHaveBeenCalledWith(
         expect.objectContaining({ kind: "check", layer: "shared" }),
       );
     });
@@ -157,23 +152,23 @@ describe("Alumni", () => {
     });
 
     it("purges a layer", async () => {
-      const { al, clearLayer } = setup();
+      const { al, purgeLayer } = setup();
 
       await al.knowledge.purge();
       await al.knowledge.shared().purge();
 
-      expect(clearLayer).toHaveBeenNthCalledWith(1, {
+      expect(purgeLayer).toHaveBeenNthCalledWith(1, {
         app: "example-com",
         layer: "product",
       });
-      expect(clearLayer).toHaveBeenNthCalledWith(2, {
+      expect(purgeLayer).toHaveBeenNthCalledWith(2, {
         app: "example-com",
         layer: "shared",
       });
     });
 
     it("teaches lessons for the named app", async () => {
-      const { al, addExample, addHint, forgetLesson, clearLayer } = setup();
+      const { al, addLesson, forgetLesson, purgeLayer } = setup();
       const todo = al.knowledge.app("https://todo.example.com/login");
 
       await todo.do("log in", ["click 'Login'"]);
@@ -181,16 +176,16 @@ describe("Alumni", () => {
       await todo.forget("do", "log in");
       await todo.purge();
 
-      expect(addExample).toHaveBeenCalledWith(
+      expect(addLesson).toHaveBeenCalledWith(
         expect.objectContaining({ app: "todo-example-com", layer: "product" }),
       );
-      expect(addHint).toHaveBeenCalledWith(
+      expect(addLesson).toHaveBeenCalledWith(
         expect.objectContaining({ app: "todo-example-com", layer: "ios" }),
       );
       expect(forgetLesson).toHaveBeenCalledWith(
         expect.objectContaining({ app: "todo-example-com" }),
       );
-      expect(clearLayer).toHaveBeenCalledWith(
+      expect(purgeLayer).toHaveBeenCalledWith(
         expect.objectContaining({ app: "todo-example-com" }),
       );
     });

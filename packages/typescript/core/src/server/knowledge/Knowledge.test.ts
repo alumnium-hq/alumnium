@@ -263,39 +263,29 @@ describe(Knowledge, () => {
     });
   });
 
-  describe("clear", () => {
-    it("clears the session without touching persisted lessons", async () => {
-      const current = session(app);
-      await current.knowledge.learn("do", "log in", login);
-      current.knowledge.clearSession();
-
-      expect(await session(app).knowledge.lessons("do")).toEqual(
-        new Map([["log in", login]]),
-      );
-    });
-
-    it("clears one persisted layer", async () => {
+  describe("purge", () => {
+    it("purges one persisted layer", async () => {
       const teacher = session(app, { platform: "web" });
       await teacher.knowledge.learn("do", "log in", ["product"]);
       await teacher.knowledge.learn("do", "sign up", ["web"], {
         layer: "web",
       });
-      await teacher.knowledge.clearLayer({ layer: "product" });
+      await teacher.knowledge.purgeLayer({ layer: "product" });
 
       expect(
         await session(app, { platform: "web" }).knowledge.lessons("do"),
       ).toEqual(new Map([["sign up", ["web"]]]));
     });
 
-    it("can't clear a product layer before the app is known", async () => {
-      await expect(session(blank).knowledge.clearLayer()).rejects.toThrow(
-        "Can't clear the product layer before the app is known",
+    it("can't purge a product layer before the app is known", async () => {
+      await expect(session(blank).knowledge.purgeLayer()).rejects.toThrow(
+        "Can't purge the product layer before the app is known",
       );
     });
 
-    it("clears a layer of the explicit app", async () => {
+    it("purges a layer of the explicit app", async () => {
       await session(app).knowledge.learn("do", "log in", login);
-      await session(blank).knowledge.clearLayer({ app });
+      await session(blank).knowledge.purgeLayer({ app });
 
       expect(await session(app).knowledge.lessons("do")).toEqual(new Map());
     });

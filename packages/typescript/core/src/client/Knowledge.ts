@@ -8,10 +8,8 @@ const { tracer } = Telemetry.get(import.meta.url);
 const { span } = tracer.dec();
 
 export namespace Knowledge {
-  /** Platform whose layer a lesson persists in. */
   export type Platform = "web" | "ios" | "android";
 
-  /** Teaches Alumnium how to handle instructions in one knowledge layer. */
   export interface Layered {
     do: Knowledge["do"];
     get: Knowledge["get"];
@@ -22,30 +20,12 @@ export namespace Knowledge {
     purge: Knowledge["purge"];
   }
 
-  /**
-   * Teaches Alumnium how to handle instructions. Lessons go to the product
-   * layer of the knowledge scope; `on()` and `shared()` pick another layer.
-   */
   export interface Layers extends Layered {
-    /** Teaches lessons for one platform of the product. */
     on(platform: Platform): Layered;
-    /** Teaches lessons shared by all products. */
     shared(): Layered;
   }
 
-  /**
-   * Teaches Alumnium how to handle instructions in the app the driver is on;
-   * `app()` names another app.
-   */
   export interface Scoped extends Layers {
-    /**
-     * Teaches lessons for the app rather than the one the driver is on, e.g.
-     * before navigating to it. The knowledge manifest maps it to its product
-     * like any other app.
-     *
-     * @param app App ID, host or URL as drivers report it, e.g.
-     *   `"example.com"` or `"com.example.app"`.
-     */
     app(app: string): Layers;
   }
 }
@@ -89,12 +69,7 @@ export class Knowledge {
    */
   @span("alumni.knowledge.learn", spanAttrs("do"))
   async do(goal: string, actions: string[]): Promise<void> {
-    return this.#client.addExample({
-      goal,
-      actions,
-      app: await this.#appId(),
-      layer: this.#layer,
-    });
+    return this.#addLesson({ kind: "do", instruction: goal, value: actions });
   }
 
   /**
@@ -105,7 +80,7 @@ export class Knowledge {
    */
   @span("alumni.knowledge.learn", spanAttrs("get"))
   get(data: string, hint: string): Promise<void> {
-    return this.#addHint("get", data, hint);
+    return this.#addLesson({ kind: "get", instruction: data, value: hint });
   }
 
   /**
@@ -116,7 +91,11 @@ export class Knowledge {
    */
   @span("alumni.knowledge.learn", spanAttrs("check"))
   check(statement: string, hint: string): Promise<void> {
-    return this.#addHint("check", statement, hint);
+    return this.#addLesson({
+      kind: "check",
+      instruction: statement,
+      value: hint,
+    });
   }
 
   /**
@@ -127,7 +106,11 @@ export class Knowledge {
    */
   @span("alumni.knowledge.learn", spanAttrs("find"))
   find(description: string, hint: string): Promise<void> {
-    return this.#addHint("find", description, hint);
+    return this.#addLesson({
+      kind: "find",
+      instruction: description,
+      value: hint,
+    });
   }
 
   /**
@@ -138,7 +121,11 @@ export class Knowledge {
    */
   @span("alumni.knowledge.learn", spanAttrs("area"))
   area(description: string, hint: string): Promise<void> {
-    return this.#addHint("area", description, hint);
+    return this.#addLesson({
+      kind: "area",
+      instruction: description,
+      value: hint,
+    });
   }
 
   /**
@@ -147,7 +134,7 @@ export class Knowledge {
    *
    * @returns Whether a lesson was forgotten.
    */
-  @span("alumni.knowledge.forget", baseSpanAttrs)
+  @span("alumni.knowledge.forget", { "alumni.flavor": "alumni" })
   async forget(kind: Client.LessonKind, instruction: string): Promise<boolean> {
     return this.#client.forgetLesson({
       kind,
@@ -161,9 +148,9 @@ export class Knowledge {
    * Deletes every persisted lesson in this layer of the knowledge scope, so
    * no later session uses them, along with the ones taught in this session.
    */
-  @span("alumni.knowledge.purge", baseSpanAttrs)
+  @span("alumni.knowledge.purge", { "alumni.flavor": "alumni" })
   async purge(): Promise<void> {
-    return this.#client.clearLayer({
+    return this.#client.purgeLayer({
       app: await this.#appId(),
       layer: this.#layer,
     });
@@ -181,21 +168,14 @@ export class Knowledge {
     };
   }
 
-  async #addHint(
-    kind: Client.HintKind,
-    instruction: string,
-    hint: string,
-  ): Promise<void> {
-    return this.#client.addHint({
-      kind,
-      instruction,
-      hint,
+  async #addLesson(lesson: Client.Lesson): Promise<void> {
+    return this.#client.addLesson({
+      ...lesson,
       app: await this.#appId(),
       layer: this.#layer,
     });
   }
 
-  /** App lessons are for: the named one or the one the driver is on. */
   async #appId(): Promise<AppId> {
     return this.#app ?? (await this.#driver.app());
   }
@@ -208,8 +188,4 @@ function spanAttrs(
     "alumni.flavor": "alumni",
     "alumni.knowledge.kind": kind,
   });
-}
-
-function baseSpanAttrs(): Tracer.SpansAlumniAttrsBase {
-  return { "alumni.flavor": "alumni" };
 }

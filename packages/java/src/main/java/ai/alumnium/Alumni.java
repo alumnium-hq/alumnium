@@ -271,14 +271,6 @@ public final class Alumni implements AutoCloseable {
     return knowledge;
   }
 
-  /**
-   * Clears examples and hints learned in this session. Persisted lessons are kept; use {@link
-   * Knowledge#forget(String, String)} or {@link Knowledge#purge()} to remove them.
-   */
-  public void clearLearnExamples() {
-    client.clearExamples();
-  }
-
   /** Session statistics from the server. */
   public Map<String, Object> stats() {
     return client.stats();

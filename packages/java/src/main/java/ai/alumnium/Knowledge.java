@@ -41,7 +41,7 @@ public class Knowledge {
    * @param actions Actions to achieve the goal.
    */
   public void act(String goal, List<String> actions) {
-    client.addExample(goal, actions == null ? List.of() : List.copyOf(actions), appId(), layer);
+    client.addLesson(goal, actions == null ? List.of() : List.copyOf(actions), appId(), layer);
   }
 
   /**
@@ -51,7 +51,7 @@ public class Knowledge {
    * @param hint How to retrieve it, e.g. which element holds it.
    */
   public void get(String data, String hint) {
-    client.addHint("get", data, hint, appId(), layer);
+    client.addLesson("get", data, hint, appId(), layer);
   }
 
   /**
@@ -61,7 +61,7 @@ public class Knowledge {
    * @param hint How to verify it, e.g. what makes it true.
    */
   public void check(String statement, String hint) {
-    client.addHint("check", statement, hint, appId(), layer);
+    client.addLesson("check", statement, hint, appId(), layer);
   }
 
   /**
@@ -71,7 +71,7 @@ public class Knowledge {
    * @param hint How to locate it, e.g. its role and name.
    */
   public void find(String description, String hint) {
-    client.addHint("find", description, hint, appId(), layer);
+    client.addLesson("find", description, hint, appId(), layer);
   }
 
   /**
@@ -81,7 +81,7 @@ public class Knowledge {
    * @param hint How to identify it, e.g. its container and heading.
    */
   public void area(String description, String hint) {
-    client.addHint("area", description, hint, appId(), layer);
+    client.addLesson("area", description, hint, appId(), layer);
   }
 
   /**
@@ -127,7 +127,7 @@ public class Knowledge {
    * them, along with the ones taught in this session.
    */
   public void purge() {
-    client.clearLayer(appId(), layer);
+    client.purgeLayer(appId(), layer);
   }
 
   private String appId() {

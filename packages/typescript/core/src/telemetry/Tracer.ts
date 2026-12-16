@@ -76,10 +76,6 @@ export namespace Tracer {
       Attrs: SpansAlumniAttrsBase;
     };
 
-    "alumni.clear_learn_examples": {
-      Attrs: SpansAlumniAttrsBase;
-    };
-
     "alumni.get_stats": {
       Attrs: SpansAlumniAttrsBase;
     };
@@ -118,11 +114,7 @@ export namespace Tracer {
       Attrs: SpansClientAttrsBase;
     };
 
-    "client.add_example": {
-      Attrs: SpansClientAttrsBase;
-    };
-
-    "client.add_hint": {
+    "client.add_lesson": {
       Attrs: SpansClientAttrsBase;
     };
 
@@ -130,11 +122,7 @@ export namespace Tracer {
       Attrs: SpansClientAttrsBase;
     };
 
-    "client.clear_layer": {
-      Attrs: SpansClientAttrsBase;
-    };
-
-    "client.clear_examples": {
+    "client.purge_layer": {
       Attrs: SpansClientAttrsBase;
     };
 

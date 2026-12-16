@@ -66,12 +66,13 @@ export namespace BaseAgent {
 
   export type Step = z.infer<typeof BaseAgent.Step>;
 
-  /** Learned hint on how to handle an instruction. */
-  export interface Hint {
-    kind: KnowledgeStore.Kind;
-    instruction: string;
-    hint: string;
-  }
+  export type Hint = {
+    [K in KnowledgeStore.Kind]: {
+      kind: K;
+      instruction: string;
+      value: KnowledgeStore.Values[K];
+    };
+  }[KnowledgeStore.Kind];
 
   export interface InvokeModelOptions {
     instructions: string;
@@ -126,8 +127,8 @@ export class BaseAgent {
   setHints(hints: Iterable<BaseAgent.Hint>): void {
     const lines = [...hints]
       .map(
-        ({ kind, instruction, hint }) =>
-          `- When ${BaseAgent.#HINT_VERBS[kind]} "${instruction}": ${hint}`,
+        (hint) =>
+          `- When ${BaseAgent.#HINT_VERBS[hint.kind]} "${hint.instruction}": ${BaseAgent.#formatHint(hint)}`,
       )
       .sort();
 
@@ -135,6 +136,11 @@ export class BaseAgent {
       ? `\n\nFollow these hints learned for the application:\n${lines.join("\n")}`
       : "";
     this.hintsHash = lines.length ? xxh64Str(this.hints) : undefined;
+  }
+
+  static #formatHint(hint: BaseAgent.Hint): string {
+    if (hint.kind !== "do") return hint.value;
+    return `plan these actions: [${hint.value.map((a) => `'${a}'`).join(", ")}]`;
   }
 
   protected static shouldRetry(error: unknown): boolean {
@@ -179,7 +185,7 @@ export class BaseAgent {
     const agentKind = agentClassNameToPromptsAgentKind(this.constructor.name);
     const instructions = options.instructions + this.hints;
     const meta = this.hintsHash
-      ? ({ ...options.meta, examplesHash: this.hintsHash } as Agent.Meta)
+      ? ({ ...options.meta, lessonsHash: this.hintsHash } as Agent.Meta)
       : options.meta;
 
     logger.debug(`Sending ${agentKind} agent request: {messages}`, {

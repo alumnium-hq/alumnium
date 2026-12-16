@@ -327,35 +327,34 @@ public final class HttpClient implements AutoCloseable {
     return data.path("result").asText("");
   }
 
-  public Map<String, Object> addExample(String goal, List<String> actions) {
-    return addExample(goal, actions, "unknown");
-  }
-
-  public Map<String, Object> addExample(String goal, List<String> actions, String app) {
-    return addExample(goal, actions, app, "product");
-  }
-
-  public Map<String, Object> addExample(
+  /** Teaches the actions that achieve the goal of {@code do}. */
+  public Map<String, Object> addLesson(
       String goal, List<String> actions, String app, String layer) {
-    JsonNode data =
-        postJson(
-            "/v1/sessions/" + requireSession() + "/examples",
-            Map.of("goal", goal, "actions", actions, "app", app, "layer", layer),
-            Duration.ofSeconds(30));
-    return MAPPER.convertValue(data, MAP_OF_OBJECT);
+    return postLesson("do", goal, actions, app, layer);
   }
 
-  public Map<String, Object> addHint(String kind, String instruction, String hint, String app) {
-    return addHint(kind, instruction, hint, app, "product");
-  }
-
-  public Map<String, Object> addHint(
+  /** Teaches a hint for a {@code get}, {@code check}, {@code find} or {@code area} instruction. */
+  public Map<String, Object> addLesson(
       String kind, String instruction, String hint, String app, String layer) {
+    return postLesson(kind, instruction, hint, app, layer);
+  }
+
+  private Map<String, Object> postLesson(
+      String kind, String instruction, Object value, String app, String layer) {
     JsonNode data =
         postJson(
-            "/v1/sessions/" + requireSession() + "/hints",
+            "/v1/sessions/" + requireSession() + "/lessons",
             Map.of(
-                "kind", kind, "instruction", instruction, "hint", hint, "app", app, "layer", layer),
+                "kind",
+                kind,
+                "instruction",
+                instruction,
+                "value",
+                value,
+                "app",
+                app,
+                "layer",
+                layer),
             Duration.ofSeconds(30));
     return MAPPER.convertValue(data, MAP_OF_OBJECT);
   }
@@ -379,22 +378,18 @@ public final class HttpClient implements AutoCloseable {
     return data.path("forgotten").asBoolean(false);
   }
 
-  public void clearLayer(String layer) {
-    clearLayer(null, layer);
+  public void purgeLayer(String layer) {
+    purgeLayer(null, layer);
   }
 
   /**
    * @param app App the layer is for, {@code null} for the app of the session.
    */
-  public void clearLayer(String app, String layer) {
+  public void purgeLayer(String app, String layer) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("layer", layer);
     if (app != null) body.put("app", app);
-    postJson("/v1/sessions/" + requireSession() + "/lessons/clear", body, Duration.ofSeconds(30));
-  }
-
-  public void clearExamples() {
-    delete("/v1/sessions/" + requireSession() + "/examples", Duration.ofSeconds(30));
+    postJson("/v1/sessions/" + requireSession() + "/lessons/purge", body, Duration.ofSeconds(30));
   }
 
   public Map<String, Object> stats() {

@@ -24,9 +24,9 @@ class HttpClientTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final AtomicReference<JsonNode> elementsBody = new AtomicReference<>();
-  private final AtomicReference<JsonNode> hintsBody = new AtomicReference<>();
+  private final AtomicReference<JsonNode> lessonsBody = new AtomicReference<>();
   private final AtomicReference<JsonNode> forgetBody = new AtomicReference<>();
-  private final AtomicReference<JsonNode> clearBody = new AtomicReference<>();
+  private final AtomicReference<JsonNode> purgeBody = new AtomicReference<>();
   private final AtomicReference<JsonNode> sessionsBody = new AtomicReference<>();
   private HttpServer server;
   private HttpClient client;
@@ -47,11 +47,11 @@ class HttpClientTest {
           } else if (path.equals("/v1/sessions/session/lessons/forget")) {
             forgetBody.set(MAPPER.readTree(exchange.getRequestBody()));
             respond(exchange, "{\"forgotten\":true}");
-          } else if (path.equals("/v1/sessions/session/lessons/clear")) {
-            clearBody.set(MAPPER.readTree(exchange.getRequestBody()));
+          } else if (path.equals("/v1/sessions/session/lessons/purge")) {
+            purgeBody.set(MAPPER.readTree(exchange.getRequestBody()));
             respond(exchange, "{\"success\":true}");
-          } else if (path.equals("/v1/sessions/session/hints")) {
-            hintsBody.set(MAPPER.readTree(exchange.getRequestBody()));
+          } else if (path.equals("/v1/sessions/session/lessons")) {
+            lessonsBody.set(MAPPER.readTree(exchange.getRequestBody()));
             respond(exchange, "{\"success\":true}");
           } else {
             respond(exchange, "{}");
@@ -93,13 +93,13 @@ class HttpClientTest {
   }
 
   @Test
-  void addHintPostsHint() {
-    client.addHint("get", "total", "use the 'Total' row", "example-com");
+  void addLessonPostsHint() {
+    client.addLesson("get", "total", "use the 'Total' row", "example-com", "product");
 
-    assertThat(hintsBody.get().path("kind").asText()).isEqualTo("get");
-    assertThat(hintsBody.get().path("instruction").asText()).isEqualTo("total");
-    assertThat(hintsBody.get().path("hint").asText()).isEqualTo("use the 'Total' row");
-    assertThat(hintsBody.get().path("app").asText()).isEqualTo("example-com");
+    assertThat(lessonsBody.get().path("kind").asText()).isEqualTo("get");
+    assertThat(lessonsBody.get().path("instruction").asText()).isEqualTo("total");
+    assertThat(lessonsBody.get().path("value").asText()).isEqualTo("use the 'Total' row");
+    assertThat(lessonsBody.get().path("app").asText()).isEqualTo("example-com");
   }
 
   @Test
@@ -123,10 +123,19 @@ class HttpClientTest {
   }
 
   @Test
-  void addHintSendsLayer() {
-    client.addHint("find", "login", "button 'Sign in'", "example-com", "android");
+  void addLessonSendsLayer() {
+    client.addLesson("find", "login", "button 'Sign in'", "example-com", "android");
 
-    assertThat(hintsBody.get().path("layer").asText()).isEqualTo("android");
+    assertThat(lessonsBody.get().path("layer").asText()).isEqualTo("android");
+  }
+
+  @Test
+  void addLessonPostsActions() {
+    client.addLesson("log in", List.of("click 'Login'"), "example-com", "product");
+
+    assertThat(lessonsBody.get().path("kind").asText()).isEqualTo("do");
+    assertThat(lessonsBody.get().path("instruction").asText()).isEqualTo("log in");
+    assertThat(lessonsBody.get().path("value").get(0).asText()).isEqualTo("click 'Login'");
   }
 
   @Test
@@ -147,11 +156,11 @@ class HttpClientTest {
   }
 
   @Test
-  void clearLayerSendsApp() {
-    client.clearLayer("todo.example.com", "ios");
+  void purgeLayerSendsApp() {
+    client.purgeLayer("todo.example.com", "ios");
 
-    assertThat(clearBody.get().path("app").asText()).isEqualTo("todo.example.com");
-    assertThat(clearBody.get().path("layer").asText()).isEqualTo("ios");
+    assertThat(purgeBody.get().path("app").asText()).isEqualTo("todo.example.com");
+    assertThat(purgeBody.get().path("layer").asText()).isEqualTo("ios");
   }
 
   @Test
@@ -162,8 +171,8 @@ class HttpClientTest {
     todo.on("ios").find("login", "button 'Sign in'");
     todo.forget("do", "log in");
 
-    assertThat(hintsBody.get().path("app").asText()).isEqualTo("todo.example.com");
-    assertThat(hintsBody.get().path("layer").asText()).isEqualTo("ios");
+    assertThat(lessonsBody.get().path("app").asText()).isEqualTo("todo.example.com");
+    assertThat(lessonsBody.get().path("layer").asText()).isEqualTo("ios");
     assertThat(forgetBody.get().path("app").asText()).isEqualTo("todo.example.com");
     assertThat(forgetBody.get().path("layer").asText()).isEqualTo("product");
   }

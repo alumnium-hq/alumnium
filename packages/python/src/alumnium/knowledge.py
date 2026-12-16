@@ -3,7 +3,6 @@ from typing import Literal
 from .clients.http_client import HttpClient
 from .drivers.base_driver import BaseDriver
 
-HintKind = Literal["get", "check", "find", "area"]
 LessonKind = Literal["do", "get", "check", "find", "area"]
 Platform = Literal["web", "ios", "android"]
 Layer = Literal["shared", "product", "web", "ios", "android"]
@@ -37,7 +36,7 @@ class Knowledge:
             goal: Goal in the same format as in `do`.
             actions: Actions to achieve the goal.
         """
-        self.client.add_example(goal, actions, app=self._app_id(), layer=self.layer)
+        self._add_lesson("do", goal, actions)
 
     def get(self, data: str, hint: str) -> None:
         """
@@ -47,7 +46,7 @@ class Knowledge:
             data: Data in the same format as in `get`.
             hint: How to retrieve it, e.g. which element holds it.
         """
-        self._add_hint("get", data, hint)
+        self._add_lesson("get", data, hint)
 
     def check(self, statement: str, hint: str) -> None:
         """
@@ -57,7 +56,7 @@ class Knowledge:
             statement: Statement in the same format as in `check`.
             hint: How to verify it, e.g. what makes it true.
         """
-        self._add_hint("check", statement, hint)
+        self._add_lesson("check", statement, hint)
 
     def find(self, description: str, hint: str) -> None:
         """
@@ -67,7 +66,7 @@ class Knowledge:
             description: Description in the same format as in `find`.
             hint: How to locate it, e.g. its role and name.
         """
-        self._add_hint("find", description, hint)
+        self._add_lesson("find", description, hint)
 
     def area(self, description: str, hint: str) -> None:
         """
@@ -77,7 +76,7 @@ class Knowledge:
             description: Description in the same format as in `area`.
             hint: How to identify it, e.g. its container and heading.
         """
-        self._add_hint("area", description, hint)
+        self._add_lesson("area", description, hint)
 
     def on(self, platform: Platform) -> "Knowledge":
         """
@@ -122,10 +121,10 @@ class Knowledge:
         Deletes every persisted lesson in this layer of the knowledge scope, so no later
         session uses them, along with the ones taught in this session.
         """
-        self.client.clear_layer(app=self._app_id(), layer=self.layer)
+        self.client.purge_layer(app=self._app_id(), layer=self.layer)
 
-    def _add_hint(self, kind: HintKind, instruction: str, hint: str) -> None:
-        self.client.add_hint(kind, instruction, hint, app=self._app_id(), layer=self.layer)
+    def _add_lesson(self, kind: LessonKind, instruction: str, value: str | list[str]) -> None:
+        self.client.add_lesson(kind, instruction, value, app=self._app_id(), layer=self.layer)
 
     def _app_id(self) -> str:
         return self._app or self.driver.app

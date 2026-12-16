@@ -385,8 +385,8 @@ export class ElementsCache extends ServerCache {
 
   /** Learned lessons change responses, so responses made with different lessons must not be reused. */
   #cacheKeySuffix(meta: ElementsCache.AgentMeta): string {
-    return "examplesHash" in meta && meta.examplesHash
-      ? `|examples:${meta.examplesHash}`
+    return "lessonsHash" in meta && meta.lessonsHash
+      ? `|lessons:${meta.lessonsHash}`
       : "";
   }
 

@@ -2,13 +2,14 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { AiSdkFactory } from "../../llm/__factories__/AiSdkFactory.ts";
 import { Model } from "../../Model.ts";
+import type { BaseAgent } from "./BaseAgent.ts";
 import { PlannerAgent } from "./PlannerAgent.ts";
 
 describe(PlannerAgent, () => {
-  describe("examples", () => {
-    it("adds learned examples to the instructions as hints", async () => {
+  describe("lessons", () => {
+    it("adds learned do lessons to the instructions as hints", async () => {
       const learned = setup();
-      learned.agent.setExamples([["log in", ["click button 'Login'"]]]);
+      learned.agent.setHints(lessons([["log in", ["click button 'Login'"]]]));
 
       const { prompt } = await invoke(learned);
       const system = systemPrompt(prompt);
@@ -30,18 +31,22 @@ describe(PlannerAgent, () => {
       );
     });
 
-    it("renders learned examples independently of the order they were added in", async () => {
+    it("renders lessons independently of the order they were learned in", async () => {
       const first = setup();
-      first.agent.setExamples([
-        ["log in", ["click button 'Login'"]],
-        ["add item", ["click button 'Add'"]],
-      ]);
+      first.agent.setHints(
+        lessons([
+          ["log in", ["click button 'Login'"]],
+          ["add item", ["click button 'Add'"]],
+        ]),
+      );
 
       const second = setup();
-      second.agent.setExamples([
-        ["add item", ["click button 'Add'"]],
-        ["log in", ["click button 'Login'"]],
-      ]);
+      second.agent.setHints(
+        lessons([
+          ["add item", ["click button 'Add'"]],
+          ["log in", ["click button 'Login'"]],
+        ]),
+      );
 
       const [firstCall, secondCall] = await Promise.all([
         invoke(first),
@@ -49,70 +54,56 @@ describe(PlannerAgent, () => {
       ]);
 
       expect(firstCall.prompt).toEqual(secondCall.prompt);
-      expect(firstCall.meta.examplesHash).toBeDefined();
-      expect(firstCall.meta.examplesHash).toBe(secondCall.meta.examplesHash);
+      expect(firstCall.meta.lessonsHash).toBeDefined();
+      expect(firstCall.meta.lessonsHash).toBe(secondCall.meta.lessonsHash);
     });
 
-    it("replaces the example when a goal is learned again", async () => {
-      const relearned = setup();
-      relearned.agent.setExamples([
-        ["log in", ["click button 'Sign in'"]],
-        ["log in", ["click button 'Login'"]],
-      ]);
-
-      const learnedOnce = setup();
-      learnedOnce.agent.setExamples([["log in", ["click button 'Login'"]]]);
-
-      const [relearnedCall, learnedOnceCall] = await Promise.all([
-        invoke(relearned),
-        invoke(learnedOnce),
-      ]);
-
-      expect(JSON.stringify(relearnedCall.prompt)).not.toContain("Sign in");
-      expect(relearnedCall.prompt).toEqual(learnedOnceCall.prompt);
-      expect(relearnedCall.meta.examplesHash).toBe(
-        learnedOnceCall.meta.examplesHash,
-      );
-    });
-
-    it("changes the examples hash when examples change", async () => {
+    it("changes the lessons hash when lessons change", async () => {
       const login = setup();
-      login.agent.setExamples([["log in", ["click button 'Login'"]]]);
+      login.agent.setHints(lessons([["log in", ["click button 'Login'"]]]));
 
       const signIn = setup();
-      signIn.agent.setExamples([["log in", ["click button 'Sign in'"]]]);
+      signIn.agent.setHints(lessons([["log in", ["click button 'Sign in'"]]]));
 
       const [loginCall, signInCall] = await Promise.all([
         invoke(login),
         invoke(signIn),
       ]);
 
-      expect(loginCall.meta.examplesHash).not.toBe(
-        signInCall.meta.examplesHash,
-      );
+      expect(loginCall.meta.lessonsHash).not.toBe(signInCall.meta.lessonsHash);
     });
 
-    it("omits the examples hash when nothing was learned", async () => {
+    it("omits the lessons hash when nothing was learned", async () => {
       const { meta } = await invoke(setup());
 
-      expect(meta).not.toHaveProperty("examplesHash");
+      expect(meta).not.toHaveProperty("lessonsHash");
     });
 
-    it("omits the examples hash once examples are cleared", async () => {
+    it("omits the lessons hash once lessons are cleared", async () => {
       const learned = setup();
-      learned.agent.setExamples([["log in", ["click button 'Login'"]]]);
-      learned.agent.setExamples([]);
+      learned.agent.setHints(lessons([["log in", ["click button 'Login'"]]]));
+      learned.agent.setHints(lessons([]));
 
       const [learnedCall, pristineCall] = await Promise.all([
         invoke(learned),
         invoke(setup()),
       ]);
 
-      expect(learnedCall.meta).not.toHaveProperty("examplesHash");
+      expect(learnedCall.meta).not.toHaveProperty("lessonsHash");
       expect(learnedCall.prompt).toEqual(pristineCall.prompt);
     });
   });
 });
+
+function lessons(
+  examples: Array<[goal: string, actions: string[]]>,
+): BaseAgent.Hint[] {
+  return examples.map(([instruction, value]) => ({
+    kind: "do",
+    instruction,
+    value,
+  }));
+}
 
 function setup(tools = ["ClickTool"]) {
   const llm = new MockLanguageModelV4({

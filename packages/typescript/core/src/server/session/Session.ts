@@ -158,31 +158,18 @@ export class Session {
   }
 
   /**
-   * Learns actions to achieve the goal, persisting them in the layer.
-   *
-   * @param options App the example was learned on and layer to persist in.
-   */
-  addExample(
-    goal: string,
-    actions: string[],
-    options: Knowledge.LearnOptions = {},
-  ): Promise<void> {
-    return this.knowledge.learn("do", goal, actions, options);
-  }
-
-  /**
-   * Learns a hint on how to handle the instruction, persisting it in the
+   * Learns a lesson on how to handle the instruction, persisting it in the
    * layer.
    *
-   * @param options App the hint was learned on and layer to persist in.
+   * @param options App the lesson was learned on and layer to persist in.
    */
-  addHint(
-    kind: Knowledge.HintKind,
+  addLesson<K extends Knowledge.Kind>(
+    kind: K,
     instruction: string,
-    hint: string,
+    value: KnowledgeStore.Values[K],
     options: Knowledge.LearnOptions = {},
   ): Promise<void> {
-    return this.knowledge.learn(kind, instruction, hint, options);
+    return this.knowledge.learn(kind, instruction, value, options);
   }
 
   /**
@@ -204,29 +191,22 @@ export class Session {
    *
    * @param options App the layer is for and layer to clear.
    */
-  clearLayer(options: Knowledge.LearnOptions = {}): Promise<void> {
-    return this.knowledge.clearLayer(options);
-  }
-
-  /** Forgets lessons learned in the session. Persisted lessons are kept. */
-  async clearExamples(): Promise<void> {
-    this.knowledge.clearSession();
-  }
-
-  /** Provides the planner with examples relevant to the goal. */
-  async syncExamples(goal: string): Promise<void> {
-    const examples = Session.#select(await this.knowledge.lessons("do"), goal);
-    this.plannerAgent.setExamples(
-      examples.map(({ instruction, value }) => [instruction, value]),
-    );
+  purgeLayer(options: Knowledge.LearnOptions = {}): Promise<void> {
+    return this.knowledge.purgeLayer(options);
   }
 
   /** Provides the agent with hints relevant to the instruction. */
   async syncHints(
-    agent: "retriever" | "locator" | "area",
+    agent: "planner" | "retriever" | "locator" | "area",
     instruction: string,
   ): Promise<void> {
     switch (agent) {
+      case "planner": {
+        const hints = await this.#hints(instruction, "do");
+        this.plannerAgent.setHints(hints);
+        return;
+      }
+
       case "retriever": {
         const hints = await this.#hints(instruction, "get", "check");
         this.retrieverAgent.setHints(hints);
@@ -250,7 +230,7 @@ export class Session {
   /** Selects the hints of each kind relevant to the instruction. */
   async #hints(
     instruction: string,
-    ...kinds: Knowledge.HintKind[]
+    ...kinds: Knowledge.Kind[]
   ): Promise<BaseAgent.Hint[]> {
     const hints: BaseAgent.Hint[] = [];
     for (const kind of kinds) {
@@ -259,7 +239,7 @@ export class Session {
         lessons,
         instruction,
       )) {
-        hints.push({ kind, instruction: lesson, hint: value });
+        hints.push({ kind, instruction: lesson, value } as BaseAgent.Hint);
       }
     }
     return hints;
