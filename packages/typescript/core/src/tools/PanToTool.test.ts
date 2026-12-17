@@ -7,7 +7,6 @@ describe(PanToTool, () => {
       x: 0.2,
       y: 0.8,
     });
-    // A pin wins over a position, even half of one.
     expect(new PanToTool({ id: 1, target_id: 7, x: 0.2 }).target).toEqual({
       id: 7,
     });

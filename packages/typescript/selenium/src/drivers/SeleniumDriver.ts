@@ -292,7 +292,6 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     direction: ZoomTool.Direction,
     target?: PanToTool.Target,
   ): Promise<void> {
-    // A target has to be at the center before a zoom, which needs panTo.
     if (target) await this.panTo();
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);

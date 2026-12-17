@@ -29,8 +29,6 @@
         height: 0;
         cursor: pointer;
       }
-      /* A place that is drawn on the map but is not in the accessibility
-         tree, like a city on a map's tiles. */
       #place {
         position: absolute;
         left: 480px;
@@ -78,7 +76,6 @@
       function render() {
         // East and north are positive, like longitude and latitude.
         status.textContent = `Map center: east ${Math.round(view.x)}, north ${Math.round(view.y)}. Zoom level: ${Math.round(view.zoom * 100) / 100}.`;
-        // The pin and the place move with the map.
         pin.style.translate =
           place.style.translate = `${-view.x}px ${view.y}px`;
       }

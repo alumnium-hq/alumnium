@@ -3,7 +3,6 @@ import type { ScrollInDirectionTool } from "../tools/ScrollInDirectionTool.ts";
 export function scrollPoints(
   frame: { x: number; y: number; width: number; height: number },
   direction: ScrollInDirectionTool.Direction,
-  /** Part of the frame's height (or width) between the points. */
   amount = 0.5,
 ) {
   if (frame.width <= 0 || frame.height <= 0)

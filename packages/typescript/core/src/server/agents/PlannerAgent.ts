@@ -169,7 +169,7 @@ Actions: ['pan to button "Museum" in region "Map"', 'pan to "Lisbon" in region "
     }
 
     if (toolNames.includes(PanToTool.name)) {
-      this.baseExamples += `\n\n${PlannerAgent.#PAN_TO_EXAMPLE}`;
+      this.extraExamples += `\n\n${PlannerAgent.#PAN_TO_EXAMPLE}`;
     }
 
     if (toolNames.includes(ZoomTool.name)) {

@@ -28,7 +28,6 @@ describe(ZoomTool, () => {
     expect(
       new ZoomTool({ id: 1, direction: "in", x: 0.1, y: 0.2 }).target,
     ).toEqual({ x: 0.1, y: 0.2 });
-    // Half a position is no target.
     expect(
       new ZoomTool({ id: 1, direction: "in", x: 0.1 }).target,
     ).toBeUndefined();

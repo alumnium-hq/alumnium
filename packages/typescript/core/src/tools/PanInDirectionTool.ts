@@ -31,7 +31,6 @@ export class PanInDirectionTool extends BaseTool {
   ];
 
   static readonly MIN_AMOUNT = 0.1;
-  /** A drag has to start and end inside the map. */
   static readonly MAX_AMOUNT = 0.9;
 
   /** Pointer moves between press and release, so the drag is not taken for a click. */

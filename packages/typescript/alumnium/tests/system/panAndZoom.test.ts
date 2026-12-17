@@ -57,8 +57,6 @@ describe("Pan And Zoom", () => {
     expect(await al.get("selected pin")).toContain("120");
   });
 
-  // The pin is 210 west and 140 north of the map center, and the harbor,
-  // which is only drawn, 180 east and 100 south of it.
   it("pans a map to a pin", async ({ expect, setup, skip }) => {
     const { al, $, driverId } = await setup({ extraTools: [PanToTool] });
     if (driverId !== "playwright") skip("Only Playwright pans to a target");
@@ -89,7 +87,6 @@ describe("Pan And Zoom", () => {
     await $.navigate("pannable_map.html");
     await al.do("zoom in on the map at Harbor", { vision: true });
     expect(await number(al, "zoom level of the map")).toBe(11);
-    // The position is the model's reading of the screenshot.
     const east = await number(al, "east value of the map center");
     const north = await number(al, "north value of the map center");
     expect(Math.abs(east - 180)).toBeLessThan(60);

@@ -244,7 +244,6 @@ describe("PlaywrightDriver", () => {
     );
     expect(page.mouse.click).toHaveBeenCalledOnce();
 
-    // A pin that the map has panned away from is not clicked at all.
     const clipped = element({ width: 0, height: 0 }, "right");
     await expect(click(clipped)).rejects.toThrow(
       "it is out of view, right of the visible part of its container",
@@ -385,7 +384,6 @@ describe("PlaywrightDriver", () => {
       keyboard,
     };
     // A map whose bottom 200px are below the fold.
-    // Whether the map is on top at the point a drag would start from.
     const onTop = vi.fn(async (_call: unknown, _args: unknown[]) => true);
     const element = {
       hover: vi.fn(async () => undefined),
@@ -421,7 +419,6 @@ describe("PlaywrightDriver", () => {
     ]);
     expect(keyboard.up).toHaveBeenCalledWith("Control");
 
-    // An amount sets how much of the visible height the drag covers.
     mouse.move.mockClear();
     await driver.panInDirection(1, "down", 0.2);
     expect(mouse.move.mock.calls).toEqual([
@@ -429,7 +426,6 @@ describe("PlaywrightDriver", () => {
       [500, 360, { steps: 10 }],
     ]);
 
-    // A position, as a part of the visible map, is dragged to its center.
     mouse.move.mockClear();
     await driver.panTo(1, { x: 0.25, y: 0.25 });
     expect(mouse.move.mock.calls).toEqual([
@@ -441,14 +437,12 @@ describe("PlaywrightDriver", () => {
       { x: 300, y: 150 },
     ]);
 
-    // A position at the center stays: a drag of no length would be a click.
     mouse.move.mockClear();
     mouse.down.mockClear();
     await driver.panTo(1, { x: 0.5, y: 0.5 });
     expect(mouse.down).not.toHaveBeenCalled();
     expect(mouse.move).not.toHaveBeenCalled();
 
-    // When something covers the halfway point, the drag starts on the place.
     mouse.move.mockClear();
     onTop.mockResolvedValueOnce(false);
     await driver.panTo(1, { x: 0.25, y: 0.25 });
@@ -457,18 +451,15 @@ describe("PlaywrightDriver", () => {
       [500, 400, { steps: 10 }],
     ]);
 
-    // When something covers the place as well, the map can't be dragged.
     onTop.mockResolvedValue(false);
     await expect(driver.panTo(1, { x: 0.25, y: 0.5 })).rejects.toThrow(
       "Something covers element 1",
     );
-    // A pin is not dragged by itself, as pressing it would click it.
     onTop.mockReset().mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(driver.panTo(1, { id: 2 })).rejects.toThrow(
       "Something covers element 1",
     );
 
-    // A pin far outside the visible map is brought closer drag by drag.
     onTop.mockReset().mockResolvedValue(true);
     const pin = {
       boundingBox: vi
@@ -491,7 +482,6 @@ describe("PlaywrightDriver", () => {
       [390, 400, { steps: 10 }],
     ]);
 
-    // A zoom on a place drags it to the center, then zooms on the center.
     mouse.move.mockClear();
     mouse.wheel.mockClear();
     await driver.zoom(1, "in", { x: 0.25, y: 0.25 });
