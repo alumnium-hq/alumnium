@@ -315,9 +315,21 @@ public final class HttpClient implements AutoCloseable {
       String afterUrl,
       String app,
       boolean cache) {
+    return analyzeChanges(beforeTree, beforeUrl, afterTree, afterUrl, null, null, app, cache);
+  }
+
+  public String analyzeChanges(
+      String beforeTree,
+      String beforeUrl,
+      String afterTree,
+      String afterUrl,
+      String beforeScreenshot,
+      String afterScreenshot,
+      String app,
+      boolean cache) {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("before", Map.of("accessibility_tree", beforeTree, "url", beforeUrl));
-    body.put("after", Map.of("accessibility_tree", afterTree, "url", afterUrl));
+    body.put("before", changeState(beforeTree, beforeUrl, beforeScreenshot));
+    body.put("after", changeState(afterTree, afterUrl, afterScreenshot));
     body.put("app", app == null ? "unknown" : app);
     if (!cache) {
       body.put("cache", false);
@@ -325,6 +337,16 @@ public final class HttpClient implements AutoCloseable {
     JsonNode data =
         postJson("/v1/sessions/" + requireSession() + "/changes", body, Duration.ofSeconds(120));
     return data.path("result").asText("");
+  }
+
+  private static Map<String, Object> changeState(String tree, String url, String screenshot) {
+    Map<String, Object> state = new LinkedHashMap<>();
+    state.put("accessibility_tree", tree);
+    state.put("url", url);
+    if (screenshot != null) {
+      state.put("screenshot", screenshot);
+    }
+    return state;
   }
 
   /** Teaches the actions that achieve the goal of {@code do}. */

@@ -306,9 +306,10 @@ public final class Alumni implements AutoCloseable {
           String beforeTree = changeAnalysis ? initial.toStr() : null;
           String beforeUrl = changeAnalysis ? driver.url() : null;
 
+          String beforeScreenshot = vision ? driver.screenshot() : null;
+
           HttpClient.PlanResult plan =
-              client.planActions(
-                  goal, initial.toStr(), app, vision ? driver.screenshot() : null, params, cache);
+              client.planActions(goal, initial.toStr(), app, beforeScreenshot, params, cache);
           String explanation = plan.explanation();
 
           List<DoStep> executedSteps = new ArrayList<>();
@@ -351,6 +352,8 @@ public final class Alumni implements AutoCloseable {
                       beforeUrl,
                       driver.accessibilityTree().toStr(),
                       driver.url(),
+                      beforeScreenshot,
+                      beforeScreenshot != null ? driver.screenshot() : null,
                       app,
                       cache);
             } catch (RuntimeException e) {

@@ -24,6 +24,7 @@ class HttpClientTest {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final AtomicReference<JsonNode> elementsBody = new AtomicReference<>();
+  private final AtomicReference<JsonNode> changesBody = new AtomicReference<>();
   private final AtomicReference<JsonNode> lessonsBody = new AtomicReference<>();
   private final AtomicReference<JsonNode> forgetBody = new AtomicReference<>();
   private final AtomicReference<JsonNode> purgeBody = new AtomicReference<>();
@@ -44,6 +45,9 @@ class HttpClientTest {
           } else if (path.equals("/v1/sessions/session/elements")) {
             elementsBody.set(MAPPER.readTree(exchange.getRequestBody()));
             respond(exchange, "{\"elements\":[{\"id\":1,\"explanation\":\"button\"}]}");
+          } else if (path.equals("/v1/sessions/session/changes")) {
+            changesBody.set(MAPPER.readTree(exchange.getRequestBody()));
+            respond(exchange, "{\"result\":\"The map moved\"}");
           } else if (path.equals("/v1/sessions/session/lessons/forget")) {
             forgetBody.set(MAPPER.readTree(exchange.getRequestBody()));
             respond(exchange, "{\"forgotten\":true}");
@@ -90,6 +94,24 @@ class HttpClientTest {
     assertThat(result.id()).isEqualTo(1);
     assertThat(elementsBody.get().path("cache").isBoolean()).isTrue();
     assertThat(elementsBody.get().path("cache").asBoolean()).isFalse();
+  }
+
+  @Test
+  void analyzeChangesOmitsScreenshotsByDefault() {
+    String result = client.analyzeChanges("<a/>", "http://a", "<b/>", "http://b", "app");
+
+    assertThat(result).isEqualTo("The map moved");
+    assertThat(changesBody.get().path("before").has("screenshot")).isFalse();
+    assertThat(changesBody.get().path("after").has("screenshot")).isFalse();
+  }
+
+  @Test
+  void analyzeChangesSendsScreenshots() {
+    client.analyzeChanges("<a/>", "http://a", "<b/>", "http://b", "before", "after", "app", true);
+
+    assertThat(changesBody.get().path("before").path("screenshot").asText()).isEqualTo("before");
+    assertThat(changesBody.get().path("after").path("screenshot").asText()).isEqualTo("after");
+    assertThat(changesBody.get().path("after").path("url").asText()).isEqualTo("http://b");
   }
 
   @Test
