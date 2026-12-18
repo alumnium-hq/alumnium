@@ -13,9 +13,9 @@ def loosely_typecast(value: str | list[str]) -> Data:
 
     if value.upper() == "NOOP":
         return None
-    elif value.isdigit():
+    elif value.isdecimal():
         return int(value)
-    elif value.replace(".", "", 1).isdigit():
+    elif value.replace(".", "", 1).isdecimal():
         return float(value)
     elif value.lower() == "true":
         return True
