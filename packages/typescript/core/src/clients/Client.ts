@@ -122,6 +122,8 @@ export namespace Client {
     beforeUrl: string;
     afterAccessibilityTree: string;
     afterUrl: string;
+    beforeScreenshot?: string | undefined;
+    afterScreenshot?: string | undefined;
     app: AppId;
     cache?: boolean | undefined;
   }

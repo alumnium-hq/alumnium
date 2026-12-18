@@ -241,6 +241,8 @@ class HttpClient:
         after_url: str,
         app: str = "unknown",
         cache: bool = True,
+        before_screenshot: str | None = None,
+        after_screenshot: str | None = None,
     ) -> str:
         response = post(
             f"{self.base_url}/v1/sessions/{self.session_id}/changes",
@@ -248,10 +250,12 @@ class HttpClient:
                 "before": {
                     "accessibility_tree": before_accessibility_tree,
                     "url": before_url,
+                    **({"screenshot": before_screenshot} if before_screenshot is not None else {}),
                 },
                 "after": {
                     "accessibility_tree": after_accessibility_tree,
                     "url": after_url,
+                    **({"screenshot": after_screenshot} if after_screenshot is not None else {}),
                 },
                 "app": app,
                 **({} if cache else {"cache": False}),

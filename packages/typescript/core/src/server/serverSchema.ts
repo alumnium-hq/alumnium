@@ -12,6 +12,7 @@ import { SessionId } from "./session/SessionId.ts";
 export const Change = z.object({
   accessibility_tree: z.string(),
   url: z.string(),
+  screenshot: z.string().nullable().optional(),
 });
 
 export const ElementRef = z.object({

@@ -112,11 +112,12 @@ class Alumni:
         initial_accessibility_tree = self.driver.accessibility_tree
         before_tree = initial_accessibility_tree.to_str() if self.change_analysis else None
         before_url = self.driver.url if self.change_analysis else None
+        before_screenshot = self.driver.screenshot if vision else None
         explanation, steps = self.client.plan_actions(
             goal,
             initial_accessibility_tree.to_str(),
             app=app,
-            screenshot=self.driver.screenshot if vision else None,
+            screenshot=before_screenshot,
             params=params,
             cache=cache,
         )
@@ -159,6 +160,8 @@ class Alumni:
                     before_url=before_url,
                     after_accessibility_tree=self.driver.accessibility_tree.to_str(),
                     after_url=self.driver.url,
+                    before_screenshot=before_screenshot,
+                    after_screenshot=self.driver.screenshot if before_screenshot else None,
                     cache=cache,
                 )
             except Exception as e:

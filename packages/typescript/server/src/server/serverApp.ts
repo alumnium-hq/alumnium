@@ -438,6 +438,9 @@ export const serverApp = new Elysia({ prefix: "/v1" })
                 analysis += await session.changesAnalyzerAgent.invoke(
                   diff.compute(),
                   ctx.body.cache,
+                  before.screenshot && after.screenshot
+                    ? { before: before.screenshot, after: after.screenshot }
+                    : undefined,
                 );
 
                 return {
