@@ -135,7 +135,10 @@ describe("PlaywrightDriver", () => {
       url: () => "https://example.com/slow",
     };
     const element = {
-      evaluate: vi.fn(async () => "BUTTON"),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
+      ),
       click: vi.fn(async () => onWindowOpen()),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -173,7 +176,10 @@ describe("PlaywrightDriver", () => {
       isClosed: () => false,
     };
     const element = {
-      evaluate: vi.fn(async () => "BUTTON"),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? null : "BUTTON",
+      ),
       click: vi.fn(),
     };
     const driver = new ClickTestPlaywrightDriver(
@@ -210,8 +216,14 @@ describe("PlaywrightDriver", () => {
     };
     // A map pin: no size of its own, with a label drawn around its position.
     const refused = new Error("Element is outside of the viewport");
-    const element = (box: { width: number; height: number }) => ({
-      evaluate: vi.fn(async () => "GMP-ADVANCED-MARKER"),
+    const element = (
+      box: { width: number; height: number },
+      clippedSide: string | null = null,
+    ) => ({
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: vi.fn(async (_script: unknown, arg?: unknown) =>
+        arg ? clippedSide : "GMP-ADVANCED-MARKER",
+      ),
       boundingBox: vi.fn(async () => ({ x: 400, y: 300, ...box })),
       click: vi.fn(async () => {
         throw refused;
@@ -231,6 +243,12 @@ describe("PlaywrightDriver", () => {
       refused,
     );
     expect(page.mouse.click).toHaveBeenCalledOnce();
+
+    const clipped = element({ width: 0, height: 0 }, "right");
+    await expect(click(clipped)).rejects.toThrow(
+      "it is out of view, right of the visible part of its container",
+    );
+    expect(clipped.click).not.toHaveBeenCalled();
   });
 
   it("serializes AX nodes without fetching DOM metadata", async () => {
@@ -366,8 +384,11 @@ describe("PlaywrightDriver", () => {
       keyboard,
     };
     // A map whose bottom 200px are below the fold.
+    const onTop = vi.fn(async (_call: unknown, _args: unknown[]) => true);
     const element = {
       hover: vi.fn(async () => undefined),
+      evaluateHandle: vi.fn(async () => ({ dispose: vi.fn() })),
+      evaluate: onTop,
       boundingBox: vi.fn(async () => ({
         x: 100,
         y: 200,
@@ -397,6 +418,79 @@ describe("PlaywrightDriver", () => {
       ...Array(4).fill([0, -15]),
     ]);
     expect(keyboard.up).toHaveBeenCalledWith("Control");
+
+    mouse.move.mockClear();
+    await driver.panInDirection(1, "down", 0.2);
+    expect(mouse.move.mock.calls).toEqual([
+      [500, 440],
+      [500, 360, { steps: 10 }],
+    ]);
+
+    mouse.move.mockClear();
+    await driver.panTo(1, { x: 0.25, y: 0.25 });
+    expect(mouse.move.mock.calls).toEqual([
+      [400, 350],
+      [600, 450, { steps: 10 }],
+    ]);
+    expect(onTop).toHaveBeenLastCalledWith(expect.any(Function), [
+      expect.anything(),
+      { x: 300, y: 150 },
+    ]);
+
+    mouse.move.mockClear();
+    mouse.down.mockClear();
+    await driver.panTo(1, { x: 0.5, y: 0.5 });
+    expect(mouse.down).not.toHaveBeenCalled();
+    expect(mouse.move).not.toHaveBeenCalled();
+
+    mouse.move.mockClear();
+    onTop.mockResolvedValueOnce(false);
+    await driver.panTo(1, { x: 0.25, y: 0.25 });
+    expect(mouse.move.mock.calls).toEqual([
+      [300, 300],
+      [500, 400, { steps: 10 }],
+    ]);
+
+    onTop.mockResolvedValue(false);
+    await expect(driver.panTo(1, { x: 0.25, y: 0.5 })).rejects.toThrow(
+      "Something covers element 1",
+    );
+    onTop.mockReset().mockResolvedValueOnce(false).mockResolvedValue(true);
+    await expect(driver.panTo(1, { id: 2 })).rejects.toThrow(
+      "Something covers element 1",
+    );
+
+    onTop.mockReset().mockResolvedValue(true);
+    const pin = {
+      boundingBox: vi
+        .fn()
+        .mockResolvedValueOnce({ x: 2000, y: 400, width: 0, height: 0 })
+        .mockResolvedValueOnce({ x: 1360, y: 400, width: 0, height: 0 })
+        .mockResolvedValueOnce({ x: 720, y: 400, width: 0, height: 0 }),
+    };
+    vi.spyOn(driver, "findElement").mockImplementation(
+      async (id) => (id === 3 ? pin : element) as unknown as Locator,
+    );
+    mouse.move.mockClear();
+    await driver.panTo(1, { id: 3 });
+    expect(mouse.move.mock.calls).toEqual([
+      [820, 400],
+      [180, 400, { steps: 10 }],
+      [820, 400],
+      [180, 400, { steps: 10 }],
+      [610, 400],
+      [390, 400, { steps: 10 }],
+    ]);
+
+    mouse.move.mockClear();
+    mouse.wheel.mockClear();
+    await driver.zoom(1, "in", { x: 0.25, y: 0.25 });
+    expect(mouse.move.mock.calls).toEqual([
+      [400, 350],
+      [600, 450, { steps: 10 }],
+      [500, 400],
+    ]);
+    expect(mouse.wheel).toHaveBeenCalledTimes(ZoomTool.WHEEL_STEPS);
   });
 
   it("wheels over the middle of the visible scroll area", async () => {

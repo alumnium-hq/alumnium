@@ -18,4 +18,21 @@ describe(ZoomTool, () => {
     );
     expect(ZoomTool.remainingWheelDeltas("out", 20)).toEqual(Array(4).fill(90));
   });
+
+  it("zooms on a pin, a position or the center", () => {
+    expect(new ZoomTool({ id: 1, direction: "in" }).target).toBeUndefined();
+    expect(
+      new ZoomTool({ id: 1, direction: "in", target_id: 2, x: 0.1, y: 0.2 })
+        .target,
+    ).toEqual({ id: 2 });
+    expect(
+      new ZoomTool({ id: 1, direction: "in", x: 0.1, y: 0.2 }).target,
+    ).toEqual({ x: 0.1, y: 0.2 });
+    expect(
+      new ZoomTool({ id: 1, direction: "in", x: 0.1 }).target,
+    ).toBeUndefined();
+    expect(
+      () => new ZoomTool({ id: 1, direction: "in", x: 1.5, y: 0.2 }),
+    ).toThrow("from 0 to 1");
+  });
 });

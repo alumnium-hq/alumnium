@@ -172,6 +172,9 @@ describe(BaseDriver, () => {
       panInDirection(): Promise<void> {
         throw new Error("Not implemented");
       }
+      panTo(): Promise<void> {
+        throw new Error("Not implemented");
+      }
       zoom(): Promise<void> {
         throw new Error("Not implemented");
       }

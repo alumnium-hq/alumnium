@@ -1,12 +1,13 @@
 import type { BaseDriver } from "../drivers/BaseDriver.ts";
 import { BaseTool } from "./BaseTool.ts";
 import { field, type FieldMetadata } from "./Field.ts";
+import { PanToTool } from "./PanToTool.ts";
 
 const DIRECTIONS = ["in", "out"] as const;
 
 export class ZoomTool extends BaseTool {
   static description =
-    "Zoom a map or other zoomable canvas in or out around its center, like a pinch. Use it for any request to zoom by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom. If the map has its own zoom in/out buttons, click them instead, unless asked not to.";
+    "Zoom a map or other zoomable canvas in or out, like a pinch. Use it for any request to zoom a map, also by a gesture, a pinch, the mouse wheel or scrolling on the map: don't use ScrollInDirectionTool to zoom, and don't click the map's own zoom buttons unless asked to click them, as they zoom on the center and lose the place. To zoom on a pin or marker, give its ID as target_id, also when the pin is outside the visible part of the map. To zoom on a place that is not an element, such as a city, give its position inside the map as x and y, read from the screenshot. Without a target the map zooms on its center.";
   static fields: FieldMetadata[] = [
     field({
       name: "id",
@@ -20,6 +21,7 @@ export class ZoomTool extends BaseTool {
       description: "Zoom in to see more detail, or out to see a larger area.",
       enum: DIRECTIONS,
     }),
+    ...PanToTool.targetFields,
   ];
 
   /**
@@ -63,15 +65,19 @@ export class ZoomTool extends BaseTool {
 
   id: number;
   direction: ZoomTool.Direction;
+  target: PanToTool.Target | undefined;
 
-  constructor(args: { id: number; direction: ZoomTool.Direction }) {
+  constructor(
+    args: { id: number; direction: ZoomTool.Direction } & PanToTool.TargetArgs,
+  ) {
     super();
     this.id = args.id;
     this.direction = args.direction;
+    this.target = PanToTool.target(args);
   }
 
   async invoke(driver: BaseDriver): Promise<void> {
-    await driver.zoom(this.id, this.direction);
+    await driver.zoom(this.id, this.direction, this.target);
   }
 }
 

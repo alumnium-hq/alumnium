@@ -8,6 +8,7 @@ import { pythonicFormat } from "../../pythonic/pythonicFormat.ts";
 import { Telemetry } from "../../telemetry/Telemetry.ts";
 import { NavigateToUrlTool } from "../../tools/NavigateToUrlTool.ts";
 import { PanInDirectionTool } from "../../tools/PanInDirectionTool.ts";
+import { PanToTool } from "../../tools/PanToTool.ts";
 import { SwitchToNextTabTool } from "../../tools/SwitchToNextTabTool.ts";
 import { SwitchToPreviousTabTool } from "../../tools/SwitchToPreviousTabTool.ts";
 import { UploadTool } from "../../tools/UploadTool.ts";
@@ -111,6 +112,32 @@ Output:
 Explanation: In order to zoom the map, I am going to use the zoom action on the map region, once for each time.
 Scrolling over a map zooms it, so I don't use the scroll action: it is for scrolling pages and lists.
 Actions: ['zoom region "Map": "zoom out"', 'zoom region "Map": "zoom out"']
+
+Example:
+Input:
+Given the following XML accessibility tree:
+\`\`\`xml
+<region name="Map" roledescription="map"><button name="Museum" /></region>
+\`\`\`
+Outline the actions needed to achieve the following goal: zoom in on the map at Lisbon
+Output:
+Explanation: Lisbon is not an element of the tree: it is a place drawn on the map, which the screenshot shows.
+In order to zoom on it, I am going to use the zoom action on the map region and name the place.
+Actions: ['zoom region "Map": "zoom in" on "Lisbon"']
+`.trim();
+
+  static readonly #PAN_TO_EXAMPLE = `
+Example:
+Input:
+Given the following XML accessibility tree:
+\`\`\`xml
+<region name="Map" roledescription="map"><button name="Museum" /></region>
+\`\`\`
+Outline the actions needed to achieve the following goal: move the map to the museum, then to Lisbon
+Output:
+Explanation: In order to bring the museum pin to the center of the map, I am going to use the pan to action on the map region with the pin as its target.
+Lisbon is not an element of the tree: it is a place drawn on the map, so I name it as the target.
+Actions: ['pan to button "Museum" in region "Map"', 'pan to "Lisbon" in region "Map"']
 `.trim();
 
   toolNames: string[];
@@ -139,6 +166,10 @@ Actions: ['zoom region "Map": "zoom out"', 'zoom region "Map": "zoom out"']
 
     if (toolNames.includes(PanInDirectionTool.name)) {
       this.extraExamples += `\n\n${PlannerAgent.#PAN_IN_DIRECTION_EXAMPLE}`;
+    }
+
+    if (toolNames.includes(PanToTool.name)) {
+      this.extraExamples += `\n\n${PlannerAgent.#PAN_TO_EXAMPLE}`;
     }
 
     if (toolNames.includes(ZoomTool.name)) {

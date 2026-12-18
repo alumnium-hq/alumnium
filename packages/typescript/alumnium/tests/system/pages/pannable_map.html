@@ -17,6 +17,7 @@
         touch-action: none;
         user-select: none;
         position: relative;
+        overflow: hidden;
       }
       /* Like a map marker: the pin has no size, and its label is drawn
          around its position. */
@@ -27,6 +28,13 @@
         width: 0;
         height: 0;
         cursor: pointer;
+      }
+      #place {
+        position: absolute;
+        left: 480px;
+        top: 300px;
+        transform: translate(-50%, -50%);
+        font-weight: bold;
       }
       #pin span {
         position: absolute;
@@ -54,10 +62,13 @@
       tabindex="0"
     >
       <div id="pin" role="button" tabindex="0"><span>$120</span></div>
+      <div id="place" aria-hidden="true">● Harbor</div>
     </div>
     <script>
       const map = document.getElementById("map");
       const status = document.getElementById("status");
+      const pin = document.getElementById("pin");
+      const place = document.getElementById("place");
       const view = { x: 0, y: 0, zoom: 10 };
       const DRAG_THRESHOLD = 3;
       let press = null;
@@ -65,6 +76,8 @@
       function render() {
         // East and north are positive, like longitude and latitude.
         status.textContent = `Map center: east ${Math.round(view.x)}, north ${Math.round(view.y)}. Zoom level: ${Math.round(view.zoom * 100) / 100}.`;
+        pin.style.translate =
+          place.style.translate = `${-view.x}px ${view.y}px`;
       }
 
       map.addEventListener("pointerdown", (event) => {
@@ -99,7 +112,6 @@
         { passive: false },
       );
 
-      const pin = document.getElementById("pin");
       // A press on the pin is not the start of a drag.
       pin.addEventListener("pointerdown", (event) => event.stopPropagation());
       pin.addEventListener("click", () => {

@@ -69,6 +69,7 @@ export * from "./tools/HoverTool.ts";
 export * from "./tools/NavigateBackTool.ts";
 export * from "./tools/NavigateToUrlTool.ts";
 export * from "./tools/PanInDirectionTool.ts";
+export * from "./tools/PanToTool.ts";
 export * from "./tools/PressKeyTool.ts";
 export * from "./tools/PrintToPdfTool.ts";
 export * from "./tools/ScrollInDirectionTool.ts";

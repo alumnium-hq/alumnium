@@ -15,6 +15,7 @@ import {
   HoverTool,
   Keys,
   PanInDirectionTool,
+  type PanToTool,
   PressKeyTool,
   ScrollInDirectionTool,
   scrollPoints,
@@ -244,6 +245,7 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
   async panInDirection(
     id: number,
     direction: PanInDirectionTool.Direction,
+    amount?: number,
   ): Promise<void> {
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
@@ -252,6 +254,7 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     const { start, end } = scrollPoints(
       { x: -width / 2, y: -height / 2, width, height },
       direction,
+      amount,
     );
     // Drag like a user: maps ignore a press and release without moves between,
     // and fling when released while the pointer is still moving.
@@ -278,9 +281,18 @@ export abstract class SeleniumDriver extends BaseDriver<WebElement> {
     await this.driver.sleep(PanInDirectionTool.SETTLE_DELAY);
   }
 
+  async panTo(): Promise<void> {
+    throw new Error("Panning to a target is not supported for this driver");
+  }
+
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: PanToTool.Target,
+  ): Promise<void> {
+    if (target) await this.panTo();
     const element = await this.findElement(id);
     await this.#scrollElementIntoCenter(element);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it

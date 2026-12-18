@@ -1,5 +1,5 @@
 import { describe } from "vitest";
-import { type Alumni, PanInDirectionTool, ZoomTool } from "alumnium";
+import { type Alumni, PanInDirectionTool, PanToTool, ZoomTool } from "alumnium";
 import { baseIt } from "./helpers.ts";
 
 describe("Pan And Zoom", () => {
@@ -55,5 +55,41 @@ describe("Pan And Zoom", () => {
     await al.check("selected pin is none");
     await al.do("click the $120 pin on the map");
     expect(await al.get("selected pin")).toContain("120");
+  });
+
+  it("pans a map to a pin", async ({ expect, setup, skip }) => {
+    const { al, $, driverId } = await setup({ extraTools: [PanToTool] });
+    if (driverId !== "playwright") skip("Only Playwright pans to a target");
+
+    await $.navigate("pannable_map.html");
+    await al.do("pan the map to the $120 pin");
+    expect(await number(al, "east value of the map center")).toBeCloseTo(
+      -210,
+      -1,
+    );
+    expect(await number(al, "north value of the map center")).toBeCloseTo(
+      140,
+      -1,
+    );
+  });
+
+  it("zooms a map on a place read from the screenshot", async ({
+    expect,
+    setup,
+    skip,
+  }) => {
+    const { al, $, driverId, model } = await setup({ extraTools: [ZoomTool] });
+    if (driverId !== "playwright") skip("Only Playwright zooms on a target");
+    if (model.provider === "deepseek") {
+      skip("DeepSeek does not support vision yet");
+    }
+
+    await $.navigate("pannable_map.html");
+    await al.do("zoom in on the map at Harbor", { vision: true });
+    expect(await number(al, "zoom level of the map")).toBe(11);
+    const east = await number(al, "east value of the map center");
+    const north = await number(al, "north value of the map center");
+    expect(Math.abs(east - 180)).toBeLessThan(60);
+    expect(Math.abs(north + 100)).toBeLessThan(60);
   });
 });

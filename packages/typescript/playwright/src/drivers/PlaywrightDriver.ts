@@ -17,7 +17,9 @@ import {
   Env,
   HoverTool,
   type Keys,
+  clippedSideScriptSource,
   PanInDirectionTool,
+  PanToTool,
   PressKeyTool,
   retry,
   ScrollInDirectionTool,
@@ -352,6 +354,7 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     } else {
       await this.synchronizeState(async () => {
         await this.#scrollElementIfNeeded(element);
+        await this.#ensureNotClipped(element, id);
         try {
           await element.click({ force: true });
         } catch (error) {
@@ -366,6 +369,18 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
           );
         }
       });
+    }
+  }
+
+  async #ensureNotClipped(element: Locator, id: number): Promise<void> {
+    const side = await this.#call<string | null>(
+      `(${clippedSideScriptSource})`,
+      element,
+    );
+    if (side) {
+      throw new Error(
+        `Element ${id} can't be clicked: it is out of view, ${side} of the visible part of its container. Pan or scroll the container ${side} to bring the element into view first.`,
+      );
     }
   }
 
@@ -514,10 +529,34 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   async panInDirection(
     id: number,
     direction: PanInDirectionTool.Direction,
+    amount?: number,
   ): Promise<void> {
-    const { start, end } = scrollPoints(await this.#visibleBox(id), direction);
-    // Drag like a user: maps ignore a press and release without moves between,
-    // and fling when released while the pointer is still moving.
+    const { start, end } = scrollPoints(
+      await this.#visibleBox(id),
+      direction,
+      amount,
+    );
+    await this.#drag(start, end);
+  }
+
+  async #call<T>(script: string, element: Locator, arg?: unknown): Promise<T> {
+    const handle = (await element.evaluateHandle(script)) as JSHandle<
+      (target: unknown, arg: unknown) => T
+    >;
+    try {
+      return await element.evaluate(
+        (target, [fn, value]) => fn(target, value),
+        [handle, arg] as const,
+      );
+    } finally {
+      await handle.dispose();
+    }
+  }
+
+  async #drag(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): Promise<void> {
     await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
     try {
@@ -531,9 +570,47 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     await this.page.waitForTimeout(PanInDirectionTool.SETTLE_DELAY);
   }
 
+  @span("driver.pan_to", BaseDriver.spanAttrs)
+  @stateful
+  async panTo(id: number, target: PanToTool.Target): Promise<void> {
+    const box = await this.#visibleBox(id, "id" in target);
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    for (let drags = 0; drags < PanToTool.MAX_DRAGS; drags++) {
+      const point = await this.#targetPoint(box, target);
+      const offset = { x: center.x - point.x, y: center.y - point.y };
+      if (Math.hypot(offset.x, offset.y) <= PanToTool.CENTERED_DISTANCE) return;
+      const scale = Math.min(
+        1,
+        (box.width * PanToTool.MAX_DRAG) / Math.abs(offset.x),
+        (box.height * PanToTool.MAX_DRAG) / Math.abs(offset.y),
+      );
+      const step = { x: offset.x * scale, y: offset.y * scale };
+      const across = { x: center.x - step.x / 2, y: center.y - step.y / 2 };
+      const near = { x: center.x - step.x / 4, y: center.y - step.y / 4 };
+      const start = await this.#dragStart(id, [
+        across,
+        ...(scale < 1 ? [near] : "id" in target ? [] : [point]),
+      ]);
+      const part = start === near ? 0.5 : 1;
+      await this.#drag(start, {
+        x: start.x + step.x * part,
+        y: start.y + step.y * part,
+      });
+      if (scale === 1) return;
+    }
+    throw new Error(
+      `The target is too far from the visible part of element ${id} to drag it into view. Zoom out on element ${id}, then pan to the target again.`,
+    );
+  }
+
   @span("driver.zoom", BaseDriver.spanAttrs)
   @stateful
-  async zoom(id: number, direction: ZoomTool.Direction): Promise<void> {
+  async zoom(
+    id: number,
+    direction: ZoomTool.Direction,
+    target?: PanToTool.Target,
+  ): Promise<void> {
+    if (target) await this.panTo(id, target);
     const box = await this.#visibleBox(id);
     // Wheel with Control held is what a trackpad pinch sends. Maps zoom on it
     // even when they leave the plain wheel to the page.
@@ -557,9 +634,10 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
   /** The part of the element that is on screen, in page viewport coordinates. */
   async #visibleBox(
     id: number,
+    scroll = true,
   ): Promise<{ x: number; y: number; width: number; height: number }> {
     const element = await this.findElement(id);
-    await this.#scrollElementIfNeeded(element);
+    if (scroll) await this.#scrollElementIfNeeded(element);
     const box = await element.boundingBox();
     if (!box) throw new Error(`Element ${id} is not visible`);
     const viewport =
@@ -573,6 +651,41 @@ export class PlaywrightDriver extends BaseDriver<Locator> {
     const height = Math.min(box.y + box.height, viewport.height) - y;
     if (width <= 0 || height <= 0) throw new Error("Map has no visible area");
     return { x, y, width, height };
+  }
+
+  async #targetPoint(
+    box: { x: number; y: number; width: number; height: number },
+    target: PanToTool.Target,
+  ): Promise<{ x: number; y: number }> {
+    if ("x" in target) {
+      return {
+        x: box.x + target.x * box.width,
+        y: box.y + target.y * box.height,
+      };
+    }
+    const rect = await (await this.findElement(target.id)).boundingBox();
+    if (!rect) throw new Error("The target to pan to is not visible");
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  }
+
+  async #dragStart(
+    id: number,
+    points: { x: number; y: number }[],
+  ): Promise<{ x: number; y: number }> {
+    const element = await this.findElement(id);
+    const box = await element.boundingBox();
+    if (!box) throw new Error(`Element ${id} is not visible`);
+    for (const point of points) {
+      const onTop = await this.#call<boolean>(
+        "(element, { x, y }) => { const rect = element.getBoundingClientRect(); const hit = element.getRootNode().elementFromPoint(rect.left + x, rect.top + y); let map = element; for (let parent = map.parentElement; parent && parent !== element.ownerDocument.body; parent = parent.parentElement) { const outer = parent.getBoundingClientRect(); if (Math.abs(outer.left - rect.left) > 1 || Math.abs(outer.top - rect.top) > 1 || Math.abs(outer.width - rect.width) > 1 || Math.abs(outer.height - rect.height) > 1) break; map = parent; } return map.contains(hit); }",
+        element,
+        { x: point.x - box.x, y: point.y - box.y },
+      );
+      if (onTop) return point;
+    }
+    throw new Error(
+      `Something covers element ${id} where it would be dragged to bring the target to its center. Pan element ${id} in a direction to bring the target closer to its center first.`,
+    );
   }
 
   @span("driver.screenshot", BaseDriver.spanAttrs)
