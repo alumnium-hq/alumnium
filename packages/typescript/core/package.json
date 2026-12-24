@@ -22,7 +22,7 @@
     "diff": "^8.0.3",
     "domelementtype": "^3.0.0",
     "domhandler": "^6.0.0",
-    "domutils": "^3.2.2",
+    "domutils": "^4.1.2",
     "filenamify": "^7.0.1",
     "htmlparser2": "^11.0.0",
     "nanoid": "^5.1.9",
