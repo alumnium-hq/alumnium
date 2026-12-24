@@ -67,7 +67,7 @@
     "diff": "^8.0.3",
     "domelementtype": "^3.0.0",
     "domhandler": "^6.0.0",
-    "domutils": "^3.2.2",
+    "domutils": "^4.1.2",
     "elysia": "^1.4.26",
     "entities": "^8.0.0",
     "evalite": "^1.0.0-beta.16",
