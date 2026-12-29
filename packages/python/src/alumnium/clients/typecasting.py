@@ -10,12 +10,13 @@ def loosely_typecast(value: str | list[str]) -> Data:
         return [loosely_typecast(item) for item in value]  # ty:ignore[invalid-return-type]
 
     value = value.strip()
+    unsigned = value.removeprefix("-")
 
     if value.upper() == "NOOP":
         return None
-    elif value.isdigit():
+    elif unsigned.isdigit():
         return int(value)
-    elif value.replace(".", "", 1).isdigit():
+    elif unsigned.replace(".", "", 1).isdigit():
         return float(value)
     elif value.lower() == "true":
         return True

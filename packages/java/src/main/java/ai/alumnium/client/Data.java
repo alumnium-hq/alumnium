@@ -138,18 +138,19 @@ public sealed interface Data
     if (value instanceof Double d) return new FloatData(d);
 
     String raw = value.toString().strip();
+    String unsigned = raw.startsWith("-") ? raw.substring(1) : raw;
 
     if (raw.equalsIgnoreCase("NOOP")) {
       return NoopData.INSTANCE;
     }
-    if (isAllDigits(raw)) {
+    if (isAllDigits(unsigned)) {
       try {
         return new IntData(Long.parseLong(raw));
       } catch (NumberFormatException ignored) {
         // fall through
       }
     }
-    if (isDecimal(raw)) {
+    if (isDecimal(unsigned)) {
       try {
         return new FloatData(Double.parseDouble(raw));
       } catch (NumberFormatException ignored) {
