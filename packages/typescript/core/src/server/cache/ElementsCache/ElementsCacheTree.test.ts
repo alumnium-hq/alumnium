@@ -163,6 +163,17 @@ describe("ElementsCacheTree", () => {
       });
     });
 
+    it("adds text of the closest distinct container for duplicates", () => {
+      const tree = new ElementsCacheTree(usersTable("Alice", "Bob"));
+
+      expect(tree.extractAttrs(20)).toEqual({
+        role: "button",
+        text: "Delete",
+        index: 1,
+        context: "Bob Delete",
+      });
+    });
+
     it("returns null when id is not in tree", () => {
       const xml = "<button id='1'>Login</button>";
       const tree = new ElementsCacheTree(xml);
@@ -354,6 +365,39 @@ describe("ElementsCacheTree", () => {
         0: 1,
       });
     });
+
+    describe("with duplicates in different containers", () => {
+      const bob = new ElementsCacheTree(
+        usersTable("Alice", "Bob", "Carol"),
+      ).extractAttrs(20)!;
+
+      it("resolves the element when its container is the same", () => {
+        const tree = new ElementsCacheTree(usersTable("Alice", "Bob", "Dave"));
+
+        expect(tree.resolveElements([bob])).toEqual({ 0: 20 });
+      });
+
+      it("resolves the element when its container moved", () => {
+        const tree = new ElementsCacheTree(usersTable("Bob", "Alice", "Carol"));
+
+        expect(tree.resolveElements([bob])).toEqual({ 0: 10 });
+      });
+
+      it("returns null when another container took the index", () => {
+        const tree = new ElementsCacheTree(usersTable("Alice", "Carol"));
+
+        expect(tree.resolveElements([bob])).toBeNull();
+      });
+
+      it("resolves by index when containers have the same text", () => {
+        const xml = usersTable("Bob", "Bob");
+        const second = new ElementsCacheTree(xml).extractAttrs(20)!;
+
+        expect(new ElementsCacheTree(xml).resolveElements([second])).toEqual({
+          0: 20,
+        });
+      });
+    });
   });
 
   describe("utils", () => {
@@ -395,3 +439,13 @@ describe("ElementsCacheTree", () => {
     });
   });
 });
+
+function usersTable(...names: string[]): string {
+  const rows = names.map(
+    (name, index) => `<row>
+      <cell>${name}</cell>
+      <cell><button id="${(index + 1) * 10}">Delete</button></cell>
+    </row>`,
+  );
+  return `<table>${rows.join("")}</table>`;
+}

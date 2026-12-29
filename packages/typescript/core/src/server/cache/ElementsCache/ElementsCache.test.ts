@@ -338,6 +338,22 @@ describe(ElementsCache, () => {
       ).toBeNull();
     });
 
+    it("resolves null for actor when another row took the place of the cached one", async () => {
+      const { cache } = await setup();
+      const row = (name: string, id: number) =>
+        `<row><cell>${name}</cell><cell><button id="${id}">Delete</button></cell></row>`;
+
+      await cache.update(
+        actorRequest(row("Alice", 1) + row("Bob", 2) + row("Carol", 3)),
+        actorResult(2),
+      );
+      await cache.save();
+
+      expect(
+        await cache.lookup(actorRequest(row("Alice", 1) + row("Carol", 2))),
+      ).toBeNull();
+    });
+
     it("resolves null when cached elements cannot be resolved", async () => {
       const { cache } = await setup();
 
