@@ -107,4 +107,7 @@ class UIAutomator2AccessibilityTree(BaseAccessibilityTree):
         indent(target_elem)
         scoped_xml = tostring(target_elem, encoding="unicode")
 
-        return UIAutomator2AccessibilityTree(scoped_xml)
+        scoped_tree = UIAutomator2AccessibilityTree(scoped_xml)
+        # Keep raw_id attributes of the full tree, as the area is addressed by them.
+        scoped_tree._raw = f"<root>\n{scoped_xml}\n</root>"
+        return scoped_tree

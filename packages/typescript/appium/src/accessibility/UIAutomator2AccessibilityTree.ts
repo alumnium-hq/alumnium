@@ -136,6 +136,9 @@ export class UIAutomator2AccessibilityTree extends BaseAccessibilityTree<string>
     // Convert the scoped element back to XML string
     const scopedXml = XmlRenderer.render([targetElem]);
 
-    return new UIAutomator2AccessibilityTree(scopedXml);
+    const scopedTree = new UIAutomator2AccessibilityTree(scopedXml);
+    // Keep raw_id attributes of the full tree, as the area is addressed by them.
+    scopedTree.xml = `<root>\n${scopedXml}\n</root>`;
+    return scopedTree;
   }
 }

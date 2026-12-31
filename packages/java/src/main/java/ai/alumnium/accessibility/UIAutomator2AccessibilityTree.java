@@ -79,7 +79,11 @@ public final class UIAutomator2AccessibilityTree extends BaseAccessibilityTree {
     Element match =
         ChromiumAccessibilityTree.findByRawId(doc.getDocumentElement(), Integer.toString(rawId));
     if (match == null) return this;
-    return new UIAutomator2AccessibilityTree(ChromiumAccessibilityTree.serialize(match));
+    String scopedXml = ChromiumAccessibilityTree.serialize(match);
+    UIAutomator2AccessibilityTree scopedTree = new UIAutomator2AccessibilityTree(scopedXml);
+    // Keep raw_id attributes of the full tree, as the area is addressed by them.
+    scopedTree.raw = "<root>\n" + scopedXml + "\n</root>";
+    return scopedTree;
   }
 
   private static Document parse(String xml) {
