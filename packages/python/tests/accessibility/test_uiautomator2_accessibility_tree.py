@@ -2,7 +2,7 @@
 import unicodedata
 from pathlib import Path
 
-from pytest import fixture
+from pytest import fixture, raises
 
 from alumnium.accessibility import UIAutomator2AccessibilityTree
 
@@ -31,3 +31,12 @@ def test_scope_to_area_returns_original_if_not_found(simple_tree: UIAutomator2Ac
     result = simple_tree.scope_to_area(99999)
     # Should return the original tree when element not found
     assert result.to_str() == simple_tree.to_str()
+
+
+def test_scope_to_area_preserves_full_tree_ids(simple_tree: UIAutomator2AccessibilityTree):
+    area = simple_tree.scope_to_area(9)
+
+    assert area.element_by_id(9) == simple_tree.element_by_id(9)
+    assert area.element_by_id(12) == simple_tree.element_by_id(12)
+    with raises(KeyError):
+        area.element_by_id(8)

@@ -31,5 +31,17 @@ describe("UIAutomator2AccessibilityTree", () => {
         await tree.toStr(),
       );
     });
+
+    it("preserves IDs of the full tree", async () => {
+      const xml = await fs.readFile(FIXTURE_PATH, "utf-8");
+      const tree = new UIAutomator2AccessibilityTree(xml);
+      const area = await tree.scopeToArea(9);
+
+      expect(await area.elementById(9)).toEqual(await tree.elementById(9));
+      expect(await area.elementById(12)).toEqual(await tree.elementById(12));
+      await expect(area.elementById(8)).rejects.toThrow(
+        "No element with raw_id=8 found",
+      );
+    });
   });
 });
